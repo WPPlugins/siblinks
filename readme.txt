@@ -4,7 +4,7 @@ Tags: internal links, seo, link suggestions, broken links, orphan pages
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.18.1
+Stable tag: 0.18.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,8 +79,8 @@ What is sent, and when:
 
 The service processes the content to compute suggestions and does not store it. The service may use third-party processing providers, as described in its privacy policy.
 
-* Terms of use: https://siblinks.co.il/terms/
-* Privacy policy: https://siblinks.co.il/privacy-policy/
+* Terms of use: https://www.siblinks.co.il/terms/
+* Privacy policy: https://www.siblinks.co.il/privacy-policy/
 
 The plugin does not connect to Google. The Search Console file you upload is read on your site and not kept; only the numbers per page (clicks, impressions, CTR, average position) are kept in your site's database, and they are never sent to the SibLinks service or anywhere else.
 
@@ -97,6 +97,10 @@ Page summaries are built on your site and kept in its own post meta (`_siblinks_
 * Every action checks the user's permissions and a security token.
 
 == Changelog ==
+
+= 0.18.2 =
+* New design for the Settings screen, with the connection status at the top and three steps to connect a new site.
+* Links to help, contact and the customer area on the Plugins screen, and "Connect" while the plugin is not connected.
 
 = 0.18.1 =
 * Translations now come from WordPress.org language packs. The plugin no longer ships its own translation files.

@@ -334,6 +334,33 @@ class SibLinks_Api {
 		return 0 === strpos( $url, 'https://' ) ? $url : '';
 	}
 
+	/**
+	 * The message of the last "this site may not use the server" answer, while it is remembered
+	 * (a minute), or ''. From the cache only: never calls the server.
+	 */
+	public static function access_problem() {
+		$failed = get_transient( 'siblinks_plan_error' );
+		return ( is_string( $failed ) && self::is_access_error( $failed ) ) ? self::error_message( $failed ) : '';
+	}
+
+	/**
+	 * Cache the plan from a /v1/account answer.
+	 *
+	 * @param array $res The signed answer.
+	 * @return array The plan as cached.
+	 */
+	public static function remember_plan( $res ) {
+		delete_transient( 'siblinks_plan_error' );
+		$plan         = is_array( $res['plan'] ?? null ) ? $res['plan'] : array();
+		$plan['_at']  = time();
+		$plan['_ver'] = is_string( $res['version'] ?? null ) ? sanitize_text_field( $res['version'] ) : '';
+		if ( '' !== $plan['_ver'] ) {
+			update_option( self::SERVER_VERSION_OPTION, $plan['_ver'], false );
+		}
+		set_transient( 'siblinks_plan', $plan, HOUR_IN_SECONDS );
+		return $plan;
+	}
+
 	/** Errors that mean "this site may not use the server" (not a passing outage). */
 	private static function is_access_error( $code ) {
 		return in_array( $code, array( 'license_inactive', 'invalid_signature', 'not_configured', 'insecure_base', 'site_domain_mismatch', 'site_host_required' ), true );
@@ -376,14 +403,6 @@ class SibLinks_Api {
 			}
 			return $res;
 		}
-		delete_transient( 'siblinks_plan_error' );
-		$plan         = is_array( $res['plan'] ?? null ) ? $res['plan'] : array();
-		$plan['_at']  = time();
-		$plan['_ver'] = is_string( $res['version'] ?? null ) ? sanitize_text_field( $res['version'] ) : '';
-		if ( '' !== $plan['_ver'] ) {
-			update_option( self::SERVER_VERSION_OPTION, $plan['_ver'], false );
-		}
-		set_transient( 'siblinks_plan', $plan, HOUR_IN_SECONDS );
-		return $plan;
+		return self::remember_plan( $res );
 	}
 }

@@ -214,6 +214,44 @@ class SibLinks_Settings {
 		return $out;
 	}
 
+	/** Where a new customer signs up and gets a Site ID and a Secret. */
+	const SIGNUP_URL = 'https://app.siblinks.co.il/';
+
+	/**
+	 * Connection state for the settings header, from the cache only (never calls the server).
+	 *
+	 * @return array{label:string, class:string, note:string}
+	 */
+	private static function connection_state() {
+		if ( ! self::is_configured() ) {
+			return array(
+				'label' => __( 'Not connected', 'siblinks' ),
+				'class' => '',
+				'note'  => '',
+			);
+		}
+		$problem = SibLinks_Api::access_problem();
+		if ( '' !== $problem ) {
+			return array(
+				'label' => __( 'Connection problem', 'siblinks' ),
+				'class' => ' is-low',
+				'note'  => $problem,
+			);
+		}
+		if ( is_array( get_transient( 'siblinks_plan' ) ) ) {
+			return array(
+				'label' => __( 'Connected', 'siblinks' ),
+				'class' => ' is-good',
+				'note'  => SibLinks_Admin::credits_text(),
+			);
+		}
+		return array(
+			'label' => __( 'Not tested yet', 'siblinks' ),
+			'class' => '',
+			'note'  => '',
+		);
+	}
+
 	public static function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -225,11 +263,57 @@ class SibLinks_Settings {
 		}
 		$name   = self::OPTION;
 		$config = esc_html__( 'Set in the wp-config.php file.', 'siblinks' );
+		$state  = self::connection_state();
 		?>
 		<div class="wrap siblinks-wrap">
-			<h1><?php esc_html_e( 'SibLinks: Settings', 'siblinks' ); ?></h1>
+		<div class="siblinks-page siblinks-settings">
+			<div class="siblinks-head">
+				<div class="siblinks-head-main">
+					<h1><?php esc_html_e( 'SibLinks: Settings', 'siblinks' ); ?></h1>
+					<p class="siblinks-head-sub"><span><?php esc_html_e( 'The connection to the service, privacy, and the content that checks use.', 'siblinks' ); ?></span></p>
+				</div>
+				<div class="siblinks-head-side">
+					<span class="siblinks-pill<?php echo esc_attr( $state['class'] ); ?>" id="siblinks-conn-state"><?php echo esc_html( $state['label'] ); ?></span>
+					<?php if ( '' !== $state['note'] ) : ?>
+						<span class="siblinks-muted"><?php echo esc_html( $state['note'] ); ?></span>
+					<?php endif; ?>
+				</div>
+			</div>
+
 			<?php settings_errors(); // our own menu: WordPress prints these itself only under Settings ?>
-			<?php if ( self::is_configured() && SibLinks_Dashboard::show_welcome() ) : ?>
+
+			<?php if ( ! self::is_configured() ) : ?>
+				<div class="siblinks-box siblinks-start">
+					<h2><?php esc_html_e( 'Connect the site in three steps', 'siblinks' ); ?></h2>
+					<ol class="siblinks-steps">
+						<li>
+							<strong><?php esc_html_e( 'Sign up and add your site', 'siblinks' ); ?></strong>
+							<span><?php esc_html_e( 'In the SibLinks customer area. There you get a Site ID and a Secret for this site.', 'siblinks' ); ?></span>
+							<a class="button button-primary" href="<?php echo esc_url( self::SIGNUP_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'To the customer area', 'siblinks' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'siblinks' ); ?></span></a>
+						</li>
+						<li>
+							<strong><?php esc_html_e( 'Paste the Site ID and the Secret below', 'siblinks' ); ?></strong>
+							<span><?php esc_html_e( 'Then click "Save settings" at the bottom of the screen.', 'siblinks' ); ?></span>
+						</li>
+						<li>
+							<strong><?php esc_html_e( 'Click "Test connection"', 'siblinks' ); ?></strong>
+							<span><?php esc_html_e( 'If it says "Connected", you can check your first page.', 'siblinks' ); ?></span>
+						</li>
+					</ol>
+					<p class="siblinks-muted">
+						<?php
+						printf(
+							wp_kses(
+								/* translators: %s: address of the Link health screen. */
+								__( 'Meanwhile, <a href="%s">Link health</a> already works, with no connection and at no cost: it finds broken internal links on the site.', 'siblinks' ),
+								array( 'a' => array( 'href' => array() ) )
+							),
+							esc_url( admin_url( 'admin.php?page=' . SibLinks_Health::PAGE ) )
+						);
+						?>
+					</p>
+				</div>
+			<?php elseif ( SibLinks_Dashboard::show_welcome() ) : ?>
 				<div class="notice notice-info inline"><p>
 					<?php
 					printf(
@@ -245,144 +329,183 @@ class SibLinks_Settings {
 					);
 					?>
 				</p></div>
-			<?php elseif ( self::is_configured() ) : ?>
-				<p><a href="<?php echo esc_url( SibLinks_Admin::page_url() ); ?>"><?php esc_html_e( "To the site's links dashboard", 'siblinks' ); ?></a></p>
 			<?php endif; ?>
 
 			<form method="post" action="options.php">
 				<?php settings_fields( 'siblinks_settings_group' ); ?>
 
-				<h2 class="title"><?php esc_html_e( 'Connection to the server', 'siblinks' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="siblinks-api-base"><?php esc_html_e( 'Server address', 'siblinks' ); ?></label></th>
-						<td>
-							<input id="siblinks-api-base" type="url" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[api_base]" value="<?php echo esc_attr( $s['api_base'] ); ?>" placeholder="https://api.siblinks.co.il" <?php disabled( self::locked( 'api_base' ) ); ?>>
-							<p class="description">
-								<?php
-								if ( self::locked( 'api_base' ) ) {
-									echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-								} else {
-									/* translators: %s: the default server address. */
-									echo esc_html( sprintf( __( 'Usually there is no need to change it: %s', 'siblinks' ), 'https://api.siblinks.co.il' ) );
-								}
-								?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-site-id">Site ID</label></th>
-						<td>
-							<input id="siblinks-site-id" type="text" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[site_id]" value="<?php echo esc_attr( $s['site_id'] ); ?>" <?php disabled( self::locked( 'site_id' ) ); ?>>
-							<?php
-							if ( self::locked( 'site_id' ) ) :
-								?>
-								<p class="description"><?php echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></p><?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-secret">Secret</label></th>
-						<td>
-							<input id="siblinks-secret" type="password" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[secret]" value="" autocomplete="new-password" placeholder="<?php echo $s['secret'] ? esc_attr__( '•••••••• (saved)', 'siblinks' ) : ''; ?>" <?php disabled( self::locked( 'secret' ) ); ?>>
-							<?php if ( self::locked( 'secret' ) ) : ?>
-								<p class="description"><?php esc_html_e( 'Set in the wp-config.php file and not saved in the database.', 'siblinks' ); ?></p>
-							<?php else : ?>
-								<p class="description"><?php esc_html_e( 'Leave empty to keep the saved value. For better security you can set it in the wp-config.php file:', 'siblinks' ); ?><br><code class="ltr">define( 'SIBLINKS_SECRET', '...' );</code></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Connection test', 'siblinks' ); ?></th>
-						<td>
-							<button type="button" class="button" id="siblinks-test"><?php esc_html_e( 'Test connection', 'siblinks' ); ?></button>
-							<span id="siblinks-test-result" class="siblinks-inline-result" aria-live="polite"></span>
-							<p class="description"><?php esc_html_e( 'The test uses the values in the form, even before you save.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-				</table>
+				<div class="siblinks-box">
+					<h2><?php esc_html_e( 'Connection to the server', 'siblinks' ); ?></h2>
+					<p class="siblinks-box-intro">
+						<?php
+						printf(
+							wp_kses(
+								/* translators: %s: address of the SibLinks customer area. */
+								__( 'The Site ID and the Secret are in the <a href="%s" target="_blank" rel="noopener">customer area</a>, on the page of this site.', 'siblinks' ),
+								array(
+									'a' => array(
+										'href'   => array(),
+										'target' => array(),
+										'rel'    => array(),
+									),
+								)
+							),
+							esc_url( self::SIGNUP_URL )
+						);
+						?>
+					</p>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><label for="siblinks-site-id">Site ID</label></th>
+							<td>
+								<input id="siblinks-site-id" type="text" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[site_id]" value="<?php echo esc_attr( $s['site_id'] ); ?>" autocomplete="off" <?php disabled( self::locked( 'site_id' ) ); ?>>
+								<?php if ( self::locked( 'site_id' ) ) : ?>
+									<p class="description"><?php echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></p>
+								<?php endif; ?>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-secret">Secret</label></th>
+							<td>
+								<input id="siblinks-secret" type="password" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[secret]" value="" autocomplete="new-password" placeholder="<?php echo $s['secret'] ? esc_attr__( '•••••••• (saved)', 'siblinks' ) : ''; ?>" <?php disabled( self::locked( 'secret' ) ); ?>>
+								<?php if ( self::locked( 'secret' ) ) : ?>
+									<p class="description"><?php esc_html_e( 'Set in the wp-config.php file and not saved in the database.', 'siblinks' ); ?></p>
+								<?php else : ?>
+									<p class="description"><?php esc_html_e( 'Leave empty to keep the saved value. For better security you can set it in the wp-config.php file:', 'siblinks' ); ?><br><code class="ltr">define( 'SIBLINKS_SECRET', '...' );</code></p>
+								<?php endif; ?>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Connection test', 'siblinks' ); ?></th>
+							<td>
+								<button type="button" class="button" id="siblinks-test"><?php esc_html_e( 'Test connection', 'siblinks' ); ?></button>
+								<span id="siblinks-test-result" class="siblinks-inline-result" aria-live="polite"></span>
+								<p class="description"><?php esc_html_e( 'The test uses the values in the form, even before you save.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+					</table>
+				</div>
 
-				<h2 class="title"><?php esc_html_e( 'Privacy and permissions', 'siblinks' ); ?></h2>
-				<div class="notice notice-info inline"><p><?php esc_html_e( 'Each check sends the links server the content of the page being checked, as a visitor sees it, and a short summary of each target page: address, headings, description, focus keyword and the start of the text. A search for "pages that could link here" sends the summary of the page and summaries of other pages on the site, and then the content of up to 20 published pages. The server processes this to compute the suggestions and does not keep it. Search Console data you import on the links dashboard stays on the site and is not sent anywhere. It is a good idea to mention this in the site\'s privacy policy.', 'siblinks' ); ?></p></div>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="siblinks-run-cap"><?php esc_html_e( 'Who can run a check', 'siblinks' ); ?></label></th>
-						<td>
-							<select id="siblinks-run-cap" name="<?php echo esc_attr( $name ); ?>[run_cap]">
-								<?php foreach ( self::run_caps() as $cap => $label ) : ?>
-									<option value="<?php echo esc_attr( $cap ); ?>" <?php selected( $s['run_cap'], $cap ); ?>><?php echo esc_html( $label ); ?></option>
+				<div class="siblinks-box">
+					<h2><?php esc_html_e( 'Privacy and permissions', 'siblinks' ); ?></h2>
+					<p class="siblinks-box-intro"><?php esc_html_e( 'Each check sends the links server the content of the page being checked, as a visitor sees it, and a short summary of each target page: address, headings, description, focus keyword and the start of the text. A search for "pages that could link here" sends the summary of the page and summaries of other pages on the site, and then the content of up to 20 published pages. The server processes this to compute the suggestions and does not keep it. Search Console data you import on the links dashboard stays on the site and is not sent anywhere. It is a good idea to mention this in the site\'s privacy policy.', 'siblinks' ); ?></p>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><label for="siblinks-run-cap"><?php esc_html_e( 'Who can run a check', 'siblinks' ); ?></label></th>
+							<td>
+								<select id="siblinks-run-cap" name="<?php echo esc_attr( $name ); ?>[run_cap]">
+									<?php foreach ( self::run_caps() as $cap => $label ) : ?>
+										<option value="<?php echo esc_attr( $cap ); ?>" <?php selected( $s['run_cap'], $cap ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<p class="description"><?php esc_html_e( 'Every check sends content to the server and is counted. Only these users see the check buttons. Searching for pages that could link to a page is open only to the editors and admins among them.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Private pages', 'siblinks' ); ?></th>
+							<td>
+								<label class="siblinks-check"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[include_private]" value="1" <?php checked( $s['include_private'], 1 ); ?>> <?php esc_html_e( 'Allow checking private and password-protected pages', 'siblinks' ); ?></label>
+								<p class="description"><?php esc_html_e( 'Off by default, so content that is not public is not sent to the server. Drafts and scheduled pages can always be checked.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+					</table>
+				</div>
+
+				<div class="siblinks-box">
+					<h2><?php esc_html_e( 'Content', 'siblinks' ); ?></h2>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Content types', 'siblinks' ); ?></th>
+							<td>
+								<?php foreach ( $types as $type ) : ?>
+									<label class="siblinks-check">
+										<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[post_types][]" value="<?php echo esc_attr( $type->name ); ?>" <?php checked( in_array( $type->name, $s['post_types'], true ) ); ?>>
+										<?php echo esc_html( $type->labels->name ); ?>
+									</label>
 								<?php endforeach; ?>
-							</select>
-							<p class="description"><?php esc_html_e( 'Every check sends content to the server and is counted. Only these users see the check buttons. Searching for pages that could link to a page is open only to the editors and admins among them.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Private pages', 'siblinks' ); ?></th>
-						<td>
-							<label class="siblinks-check"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[include_private]" value="1" <?php checked( $s['include_private'], 1 ); ?>> <?php esc_html_e( 'Allow checking private and password-protected pages', 'siblinks' ); ?></label>
-							<p class="description"><?php esc_html_e( 'Off by default, so content that is not public is not sent to the server. Drafts and scheduled pages can always be checked.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-				</table>
+								<p class="description"><?php esc_html_e( 'Both pages to check and targets to link to.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-max-targets"><?php esc_html_e( 'Maximum target pages', 'siblinks' ); ?></label></th>
+							<td>
+								<input id="siblinks-max-targets" type="number" min="1" max="10000" name="<?php echo esc_attr( $name ); ?>[max_targets]" value="<?php echo esc_attr( $s['max_targets'] ); ?>">
+								<p class="description"><?php esc_html_e( 'No more than your plan on the server allows. Preferred pages are sent first, then pages from the same categories, then the newest. On a multilingual site only pages in the same language are sent.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-max-links"><?php esc_html_e( 'Maximum suggestions per page', 'siblinks' ); ?></label></th>
+							<td><input id="siblinks-max-links" type="number" min="1" max="20" name="<?php echo esc_attr( $name ); ?>[max_links]" value="<?php echo esc_attr( $s['max_links'] ); ?>"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-priority"><?php esc_html_e( 'Preferred pages', 'siblinks' ); ?></label></th>
+							<td>
+								<textarea id="siblinks-priority" class="large-text ltr" rows="2" name="<?php echo esc_attr( $name ); ?>[priority_ids]"><?php echo esc_textarea( $s['priority_ids'] ); ?></textarea>
+								<p class="description"><?php esc_html_e( 'Page IDs separated by commas. Important pages, like product or service pages, that are worth linking to more.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-excluded"><?php esc_html_e( 'Excluded pages', 'siblinks' ); ?></label></th>
+							<td>
+								<textarea id="siblinks-excluded" class="large-text ltr" rows="2" name="<?php echo esc_attr( $name ); ?>[excluded_ids]"><?php echo esc_textarea( $s['excluded_ids'] ); ?></textarea>
+								<p class="description"><?php esc_html_e( 'IDs of pages that are never suggested as targets, for example terms of use or contact.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+					</table>
+				</div>
 
-				<h2 class="title"><?php esc_html_e( 'Content', 'siblinks' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Content types', 'siblinks' ); ?></th>
-						<td>
-							<?php foreach ( $types as $type ) : ?>
-								<label class="siblinks-check">
-									<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[post_types][]" value="<?php echo esc_attr( $type->name ); ?>" <?php checked( in_array( $type->name, $s['post_types'], true ) ); ?>>
-									<?php echo esc_html( $type->labels->name ); ?>
-								</label>
-							<?php endforeach; ?>
-							<p class="description"><?php esc_html_e( 'Both pages to check and targets to link to.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-max-targets"><?php esc_html_e( 'Maximum target pages', 'siblinks' ); ?></label></th>
-						<td>
-							<input id="siblinks-max-targets" type="number" min="1" max="10000" name="<?php echo esc_attr( $name ); ?>[max_targets]" value="<?php echo esc_attr( $s['max_targets'] ); ?>">
-							<p class="description"><?php esc_html_e( 'No more than your plan on the server allows. Preferred pages are sent first, then pages from the same categories, then the newest. On a multilingual site only pages in the same language are sent.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-max-links"><?php esc_html_e( 'Maximum suggestions per page', 'siblinks' ); ?></label></th>
-						<td><input id="siblinks-max-links" type="number" min="1" max="20" name="<?php echo esc_attr( $name ); ?>[max_links]" value="<?php echo esc_attr( $s['max_links'] ); ?>"></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-priority"><?php esc_html_e( 'Preferred pages', 'siblinks' ); ?></label></th>
-						<td>
-							<textarea id="siblinks-priority" class="large-text ltr" rows="2" name="<?php echo esc_attr( $name ); ?>[priority_ids]"><?php echo esc_textarea( $s['priority_ids'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Page IDs separated by commas. Important pages, like product or service pages, that are worth linking to more.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-excluded"><?php esc_html_e( 'Excluded pages', 'siblinks' ); ?></label></th>
-						<td>
-							<textarea id="siblinks-excluded" class="large-text ltr" rows="2" name="<?php echo esc_attr( $name ); ?>[excluded_ids]"><?php echo esc_textarea( $s['excluded_ids'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'IDs of pages that are never suggested as targets, for example terms of use or contact.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Reading the content', 'siblinks' ); ?></th>
-						<td>
-							<label class="siblinks-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>[extraction]" value="auto" <?php checked( $s['extraction'], 'auto' ); ?>> <?php esc_html_e( 'Automatic (Elementor, block editor, classic editor)', 'siblinks' ); ?></label>
-							<label class="siblinks-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>[extraction]" value="http" <?php checked( $s['extraction'], 'http' ); ?>> <?php esc_html_e( 'Load the published page', 'siblinks' ); ?></label>
-							<p class="description"><?php esc_html_e( 'Loading the page suits other page builders. It works only for published pages.', 'siblinks' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="siblinks-selector"><?php esc_html_e( 'Content area on the page (advanced)', 'siblinks' ); ?></label></th>
-						<td>
-							<input id="siblinks-selector" type="text" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[content_selector]" value="<?php echo esc_attr( $s['content_selector'] ); ?>" placeholder="main">
-							<p class="description"><?php esc_html_e( 'Only when loading the published page. Supported:', 'siblinks' ); ?> <code>tag</code>, <code>#id</code>, <code>.class</code>, <code>tag.class</code>.</p>
-						</td>
-					</tr>
-				</table>
+				<details class="siblinks-box siblinks-advanced"<?php echo ( 'auto' !== $s['extraction'] || '' !== $s['content_selector'] || ! self::is_default_base( $s['api_base'] ) || self::locked( 'api_base' ) ) ? ' open' : ''; ?>>
+					<summary><?php esc_html_e( 'Advanced settings', 'siblinks' ); ?></summary>
+					<p class="siblinks-box-intro"><?php esc_html_e( 'Usually there is no need to change these.', 'siblinks' ); ?></p>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Reading the content', 'siblinks' ); ?></th>
+							<td>
+								<label class="siblinks-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>[extraction]" value="auto" <?php checked( $s['extraction'], 'auto' ); ?>> <?php esc_html_e( 'Automatic (Elementor, block editor, classic editor)', 'siblinks' ); ?></label>
+								<label class="siblinks-check"><input type="radio" name="<?php echo esc_attr( $name ); ?>[extraction]" value="http" <?php checked( $s['extraction'], 'http' ); ?>> <?php esc_html_e( 'Load the published page', 'siblinks' ); ?></label>
+								<p class="description"><?php esc_html_e( 'Loading the page suits other page builders. It works only for published pages.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-selector"><?php esc_html_e( 'Content area on the page (advanced)', 'siblinks' ); ?></label></th>
+							<td>
+								<input id="siblinks-selector" type="text" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[content_selector]" value="<?php echo esc_attr( $s['content_selector'] ); ?>" placeholder="main">
+								<p class="description"><?php esc_html_e( 'Only when loading the published page. Supported:', 'siblinks' ); ?> <code>tag</code>, <code>#id</code>, <code>.class</code>, <code>tag.class</code>.</p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="siblinks-api-base"><?php esc_html_e( 'Server address', 'siblinks' ); ?></label></th>
+							<td>
+								<input id="siblinks-api-base" type="url" class="regular-text ltr" name="<?php echo esc_attr( $name ); ?>[api_base]" value="<?php echo esc_attr( $s['api_base'] ); ?>" placeholder="https://api.siblinks.co.il" <?php disabled( self::locked( 'api_base' ) ); ?>>
+								<p class="description">
+									<?php
+									if ( self::locked( 'api_base' ) ) {
+										echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+									} else {
+										/* translators: %s: the default server address. */
+										echo esc_html( sprintf( __( 'Usually there is no need to change it: %s', 'siblinks' ), 'https://api.siblinks.co.il' ) );
+									}
+									?>
+								</p>
+							</td>
+						</tr>
+					</table>
+				</details>
 
-				<?php submit_button( __( 'Save settings', 'siblinks' ) ); ?>
+				<div class="siblinks-save">
+					<?php submit_button( __( 'Save settings', 'siblinks' ), 'primary', 'submit', false ); ?>
+					<?php if ( self::is_configured() ) : ?>
+						<a href="<?php echo esc_url( SibLinks_Admin::page_url() ); ?>"><?php esc_html_e( "To the site's links dashboard", 'siblinks' ); ?></a>
+					<?php endif; ?>
+				</div>
 			</form>
 		</div>
+		</div>
 		<?php
+	}
+
+	/** True for the default server address (or an empty one, which means the default). */
+	private static function is_default_base( $base ) {
+		return '' === (string) $base || self::normalize_base( (string) $base ) === self::normalize_base( self::defaults()['api_base'] );
 	}
 }

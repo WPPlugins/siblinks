@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name:       SibLinks
- * Plugin URI:        https://siblinks.co.il/
+ * Plugin URI:        https://www.siblinks.co.il/
  * Description:       Internal link suggestions for every page and post: which sentence to link, and to which page. Uses the SibLinks service.
- * Version:           0.18.1
+ * Version:           0.18.2
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            SibLinks
+ * Author URI:        https://www.lexa.co.il/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       siblinks
@@ -16,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SIBLINKS_VERSION', '0.18.1' );
+define( 'SIBLINKS_VERSION', '0.18.2' );
 define( 'SIBLINKS_DB_VERSION', '3' );
 define( 'SIBLINKS_FILE', __FILE__ );
 define( 'SIBLINKS_DIR', plugin_dir_path( __FILE__ ) );

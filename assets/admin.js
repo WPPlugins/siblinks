@@ -53,6 +53,11 @@
 			}).then(function (res) {
 				setText(out, (res.data && res.data.message) || '', res.success ? 'siblinks-ok' : 'siblinks-error');
 				testBtn.disabled = false;
+				var state = document.getElementById('siblinks-conn-state');
+				if (state && res.success && res.data && res.data.state) {
+					state.textContent = res.data.state;
+					state.className = 'siblinks-pill is-good';
+				}
 			});
 		});
 	}

@@ -25,6 +25,7 @@ class SibLinks_Admin {
 		add_filter( 'page_row_actions', array( __CLASS__, 'row_action' ), 10, 2 );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'metabox' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( SIBLINKS_FILE ), array( __CLASS__, 'plugin_links' ) );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'plugin_meta' ), 10, 2 );
 
 		add_action( 'wp_ajax_siblinks_start', array( __CLASS__, 'ajax_start' ) );
 		add_action( 'wp_ajax_siblinks_poll', array( __CLASS__, 'ajax_poll' ) );
@@ -124,8 +125,30 @@ class SibLinks_Admin {
 	}
 
 	public static function plugin_links( $links ) {
-		array_unshift( $links, '<a href="' . esc_url( self::settings_url() ) . '">' . esc_html__( 'Settings', 'siblinks' ) . '</a>' );
-		return $links;
+		$own = array();
+		if ( SibLinks_Settings::is_configured() ) {
+			$own[] = '<a href="' . esc_url( self::page_url() ) . '">' . esc_html__( 'Links dashboard', 'siblinks' ) . '</a>';
+			$own[] = '<a href="' . esc_url( self::settings_url() ) . '">' . esc_html__( 'Settings', 'siblinks' ) . '</a>';
+		} else {
+			$own[] = '<a href="' . esc_url( self::settings_url() ) . '"><strong>' . esc_html__( 'Connect', 'siblinks' ) . '</strong></a>';
+		}
+		return array_merge( $own, $links );
+	}
+
+	/** Links under the plugin's description on the Plugins screen. */
+	public static function plugin_meta( $meta, $file ) {
+		if ( plugin_basename( SIBLINKS_FILE ) !== $file ) {
+			return $meta;
+		}
+		$links = array(
+			'https://www.siblinks.co.il/faq/'     => __( 'Help', 'siblinks' ),
+			'https://www.siblinks.co.il/contact/' => __( 'Contact us', 'siblinks' ),
+			'https://app.siblinks.co.il/'         => __( 'Customer area', 'siblinks' ),
+		);
+		foreach ( $links as $url => $label ) {
+			$meta[] = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $label ) . '</a>';
+		}
+		return $meta;
 	}
 
 	/**
@@ -719,6 +742,10 @@ class SibLinks_Admin {
 		}
 		delete_transient( 'siblinks_plan' );
 		delete_transient( 'siblinks_plan_error' );
+		$same = $cfg['site_id'] === $saved['site_id'] && $cfg['secret'] === $saved['secret'] && SibLinks_Settings::normalize_base( $saved['api_base'] ) === $cfg['api_base'];
+		if ( $same ) {
+			SibLinks_Api::remember_plan( $res ); // the settings header shows "Connected" from now on
+		}
 		$max  = (int) ( $res['plan']['max_targets'] ?? 0 );
 		$mine = (int) SibLinks_Settings::get( 'max_targets' );
 		if ( $mine > $max && $max > 0 ) {
@@ -728,7 +755,12 @@ class SibLinks_Admin {
 			/* translators: %s: number of target pages the plan allows in one check. */
 			$msg = sprintf( _n( 'Connected. Your plan allows up to %s target page in each check.', 'Connected. Your plan allows up to %s target pages in each check.', $max, 'siblinks' ), number_format_i18n( $max ) );
 		}
-		wp_send_json_success( array( 'message' => $msg ) );
+		wp_send_json_success(
+			array(
+				'message' => $msg,
+				'state'   => __( 'Connected', 'siblinks' ),
+			)
+		);
 	}
 
 	// ------------------------------------------------------------- helpers
