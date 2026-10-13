@@ -1,0 +1,57 @@
+/* SibLinks: panel in the classic editor's "Internal links" box. Logical properties for RTL. */
+#siblinks-box .inside { margin: 0; padding: 0 12px 12px; }
+.siblinks-cl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block: 12px 4px; }
+.siblinks-cl-credits { color: #646970; font-size: 12px; }
+.siblinks-cl-progress { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.siblinks-cl-status { margin: 4px 0; font-size: 12px; line-height: 1.5; color: #50575e; }
+.siblinks-cl-status:empty { display: none; }
+.siblinks-cl-status.is-error { color: #b32d2e; }
+.siblinks-cl-status.is-warn { color: #996800; }
+.siblinks-cl-status.is-ok { color: #00733a; }
+.siblinks-cl-status .button-link { font-size: 12px; }
+.siblinks-cl-elapsed { color: #646970; font-size: 12px; font-variant-numeric: tabular-nums; }
+.siblinks-cl-count { margin: 8px 0 0; font-weight: 600; }
+.siblinks-cl-count:empty { display: none; }
+
+.siblinks-cl-list { margin: 0; padding: 0; list-style: none; }
+.siblinks-cl-item { margin: 0; padding-block: 12px; border-block-end: 1px solid #f0f0f1; }
+.siblinks-cl-item:last-child { border-block-end: 0; }
+.siblinks-cl-item.is-added { opacity: .75; }
+.siblinks-cl-empty { margin: 8px 0; color: #646970; }
+
+.siblinks-cl-sentence { margin: 0 0 6px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.siblinks-cl-sentence mark { background: #fff2a8; color: inherit; padding: 0 2px; border-radius: 2px; box-shadow: inset 0 -2px 0 #dba617; }
+.siblinks-cl-target { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.siblinks-cl-label { color: #646970; }
+.siblinks-cl-reason { display: flex; align-items: center; gap: 6px; margin-block: 2px 8px; font-size: 12px; color: #50575e; }
+.siblinks-cl-reason::before { content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: #2271b1; flex: none; }
+.siblinks-cl-reason.is-high::before { background: #00a32a; }
+.siblinks-cl-reason.is-low::before { background: #a7aaad; }
+.siblinks-cl-note { margin: 0 0 6px; font-size: 12px; color: #996800; }
+.siblinks-cl-added { margin: 6px 0 0; font-size: 12px; color: #00733a; }
+
+.siblinks-cl-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.siblinks-cl-secondary { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-block-start: 8px; font-size: 12px; }
+.siblinks-cl-secondary .button-link { font-size: 12px; }
+.siblinks-cl-secondary .is-destructive { color: #b32d2e; }
+.siblinks-cl-foot { margin: 10px 0 0; font-size: 12px; color: #646970; }
+
+/* Choosing other words */
+.siblinks-cl-sentence.siblinks-ap-editing { background: #f6f7f7; border-radius: 4px; padding: 8px; }
+#siblinks-box .siblinks-ap-help, #siblinks-box .siblinks-ap-preview { margin: 0 0 6px; font-size: 12px; color: #50575e; }
+#siblinks-box .siblinks-ap-preview { margin-block-start: 6px; color: #1d2327; font-weight: 600; }
+#siblinks-box .siblinks-ap-words { line-height: 2; }
+#siblinks-box .siblinks-ap-w { font: inherit; border: 1px solid transparent; background: none; padding: 0 3px; border-radius: 3px; cursor: pointer; color: inherit; }
+#siblinks-box .siblinks-ap-w:hover { border-color: #c3c4c7; background: #fff; }
+#siblinks-box .siblinks-ap-w.is-on { background: #fff2a8; box-shadow: inset 0 -2px 0 #dba617; }
+#siblinks-box .siblinks-ap-bar { display: flex; align-items: center; gap: 12px; margin-block-start: 6px; }
+
+/* Wide screens: the box sits in the side column; keep a long list from pushing the other boxes far down. */
+@media (min-width: 851px) {
+	.siblinks-cl-list { max-height: 50vh; overflow-y: auto; padding-inline-end: 4px; }
+}
+/* Touch screens: bigger targets for the small links. */
+@media (max-width: 782px) {
+	.siblinks-cl-secondary { gap: 8px 18px; font-size: 14px; }
+	.siblinks-cl-secondary .button-link, .siblinks-cl-status .button-link { font-size: 14px; min-height: 32px; }
+}
