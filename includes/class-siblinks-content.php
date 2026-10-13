@@ -235,10 +235,11 @@ class SibLinks_Content {
 		$types      = (array) SibLinks_Settings::get( 'post_types' );
 		$excluded   = SibLinks_Settings::id_list( 'excluded_ids' );
 		$excluded[] = (int) $source_id;
-		// Pages the admin marked first, then pages Search Console shows are worth strengthening (at
-		// most a fifth of the targets, so pages related to this one are not crowded out).
-		$growth    = array_slice( SibLinks_GSC::priority_ids(), 0, min( max( 1, intdiv( (int) $limit, 5 ) ), SibLinks_GSC::MAX_PRIORITY ) );
-		$priority  = array_values( array_diff( array_unique( array_merge( SibLinks_Settings::id_list( 'priority_ids' ), $growth ) ), $excluded ) );
+		// Pages the admin marked first, then cornerstone pages (0.19.0), then pages Search Console shows
+		// are worth strengthening. The last two together are at most a fifth of the targets, so pages
+		// related to this one are not crowded out.
+		$manual    = SibLinks_Settings::id_list( 'priority_ids' );
+		$auto      = array_values( array_diff( array_unique( array_merge( SibLinks_Graph::cornerstone_ids( 100 ), SibLinks_GSC::priority_ids() ) ), $manual, $excluded ) );
 		$lang      = self::language( $source_id );
 		$switched  = self::wpml_switch( $lang );
 		$lang_args = self::language_args( $lang, null !== $switched );
@@ -271,6 +272,10 @@ class SibLinks_Content {
 				)
 			);
 		};
+
+		// The cap counts pages in the language of this page only (the others are dropped below anyway).
+		$auto     = array_slice( $same_lang( $auto ), 0, min( max( 1, intdiv( (int) $limit, 5 ) ), SibLinks_GSC::MAX_PRIORITY ) );
+		$priority = array_values( array_diff( array_unique( array_merge( $manual, $auto ) ), $excluded ) );
 
 		$ids = array();
 		try {

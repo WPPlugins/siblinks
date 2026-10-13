@@ -27,6 +27,7 @@ class SibLinks_Settings {
 			'content_selector' => '',
 			'include_private'  => 0,
 			'run_cap'          => 'publish_posts',
+			'use_cornerstone'  => 1,
 		);
 	}
 
@@ -197,6 +198,7 @@ class SibLinks_Settings {
 		$out['max_links']   = max( 1, min( 20, absint( $in['max_links'] ?? 15 ) ) );
 
 		$out['priority_ids']     = sanitize_textarea_field( $in['priority_ids'] ?? '' );
+		$out['use_cornerstone']  = empty( $in['use_cornerstone'] ) ? 0 : 1;
 		$out['excluded_ids']     = sanitize_textarea_field( $in['excluded_ids'] ?? '' );
 		$ext                     = $in['extraction'] ?? 'auto';
 		$out['extraction']       = in_array( $ext, array( 'auto', 'http' ), true ) ? $ext : 'auto';
@@ -442,6 +444,13 @@ class SibLinks_Settings {
 							<td>
 								<textarea id="siblinks-priority" class="large-text ltr" rows="2" name="<?php echo esc_attr( $name ); ?>[priority_ids]"><?php echo esc_textarea( $s['priority_ids'] ); ?></textarea>
 								<p class="description"><?php esc_html_e( 'Page IDs separated by commas. Important pages, like product or service pages, that are worth linking to more.', 'siblinks' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Cornerstone pages', 'siblinks' ); ?></th>
+							<td>
+								<label class="siblinks-check"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[use_cornerstone]" value="1" <?php checked( $s['use_cornerstone'], 1 ); ?>> <?php esc_html_e( 'Prefer the cornerstone pages marked in Yoast SEO or Rank Math', 'siblinks' ); ?></label>
+								<p class="description"><?php echo esc_html( SibLinks_Graph::cornerstone_note() ); ?></p>
 							</td>
 						</tr>
 						<tr>

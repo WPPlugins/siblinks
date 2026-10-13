@@ -270,7 +270,7 @@ table.siblinks-cardlist.widefat { border: 0; background: none; box-shadow: none;
 .siblinks-growth .siblinks-num-col { width: 96px; }
 @media screen and (max-width: 782px) {
 	.siblinks-gsc-intro { padding: 16px; }
-	.siblinks-growth td.siblinks-num-col { display: inline-block !important; width: auto; padding: 2px 12px 2px 0 !important; font-size: 12px; color: #50575e; }
+	.siblinks-growth td.siblinks-num-col { display: inline-block !important; width: auto; padding: 2px 4px 2px 10px !important; padding-inline: 10px 4px !important; font-size: 12px; color: #50575e; }
 	.siblinks-growth td.siblinks-num-col::before { content: attr(data-label) ": "; }
 }
 
@@ -293,4 +293,26 @@ table.siblinks-cardlist.widefat { border: 0; background: none; box-shadow: none;
 	.siblinks-box { padding: 2px 14px 8px; }
 	.siblinks-advanced > summary { margin: 0 -14px -8px; padding: 14px; }
 	.siblinks-save .button { width: 100%; text-align: center; }
+}
+
+/* ------------------------------------------------------------------ 0.19.0: counts, strength, download, fix */
+.siblinks-toolbar .siblinks-download { margin-inline-start: auto; }
+.siblinks-toolbar:has(.siblinks-search) .siblinks-download { margin-inline-start: 0; }
+.siblinks-tag.is-key { background: #f0f6fc; color: #135e96; margin-inline-start: 6px; vertical-align: middle; }
+.siblinks-list .siblinks-strength { margin: 0; }
+.siblinks-sort { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.siblinks-sort:hover, .siblinks-sort:focus { color: #2271b1; text-decoration: underline; }
+.siblinks-sort.is-on { font-weight: 600; }
+.siblinks-sort-arrow { color: #8c8f94; font-size: 12px; }
+.siblinks-sort.is-on .siblinks-sort-arrow { color: #2271b1; }
+.siblinks-fix-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+@media screen and (max-width: 782px) {
+	.siblinks-list td.siblinks-num-col[data-label] { display: inline-block !important; width: auto; padding: 2px 4px 2px 10px !important; padding-inline: 10px 4px !important; font-size: 12px; color: #50575e; }
+	.siblinks-list td.siblinks-num-col[data-label]::before { content: attr(data-label) ": "; }
+	.siblinks-toolbar .siblinks-download { margin-inline-start: 0; }
+}
+.siblinks-sort-form { display: none; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+@media screen and (max-width: 782px) {
+	.siblinks-sort-form { display: flex; }
+	.siblinks-sort-form select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 }

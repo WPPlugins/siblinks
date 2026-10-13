@@ -523,10 +523,13 @@ class SibLinks_Health {
 	 * or a page changes status or address (see forget_report()).
 	 *
 	 * @param bool $fresh Build it again even when a stored one exists.
+	 * @param int  $max   Rows kept per list. Only the report with LIST_MAX rows is stored; a longer
+	 *                    one (for the file to download) is built every time.
 	 * @return array{broken:array, redirect:array, unpublished:array, counts:array, waiting:int}
 	 */
-	public static function report( $fresh = false ) {
-		if ( ! $fresh ) {
+	public static function report( $fresh = false, $max = self::LIST_MAX ) {
+		$store = self::LIST_MAX === (int) $max;
+		if ( ! $fresh && $store ) {
 			$stored = get_transient( self::REPORT );
 			if ( is_array( $stored ) && isset( $stored['counts'], $stored['waiting'] ) ) {
 				return $stored;
@@ -570,7 +573,7 @@ class SibLinks_Health {
 					continue; // fine now, or an answer we cannot judge
 				}
 				++$out['counts'][ $item['type'] ];
-				if ( count( $out[ $item['type'] ] ) < self::LIST_MAX ) {
+				if ( count( $out[ $item['type'] ] ) < (int) $max ) {
 					$item['post']           = $row['id'];
 					$item['text']           = (string) ( $l['text'] ?? '' );
 					$item['target']         = (int) ( $l['target'] ?? 0 );
@@ -579,7 +582,9 @@ class SibLinks_Health {
 			}
 		}
 		set_transient( self::COUNTS, $out['counts'], 10 * MINUTE_IN_SECONDS );
-		set_transient( self::REPORT, $out, 10 * MINUTE_IN_SECONDS );
+		if ( $store ) {
+			set_transient( self::REPORT, $out, 10 * MINUTE_IN_SECONDS );
+		}
 		if ( $out['waiting'] && ! self::has_pending() ) {
 			update_option( self::MORE, '1', false ); // answers dropped from the cache: ask again
 		}
@@ -653,6 +658,31 @@ class SibLinks_Health {
 		return $item;
 	}
 
+	/**
+	 * The links of one page that go through a redirect and whose right address is known, judged
+	 * now: stored address => right address. Used by "Fix" (SibLinks_Fix), never trusted from the browser.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function page_redirects( $post_id ) {
+		$links = get_post_meta( (int) $post_id, self::META, true );
+		if ( ! is_array( $links ) || 'publish' !== get_post_status( (int) $post_id ) ) {
+			return array();
+		}
+		$cache = self::cache();
+		$out   = array();
+		foreach ( $links as $l ) {
+			if ( ! is_array( $l ) ) {
+				continue;
+			}
+			$item = self::judge_now( $l, $cache );
+			if ( 'redirect' === $item['type'] && '' !== $item['fix'] && $item['fix'] !== $item['url'] ) {
+				$out[ $item['url'] ] = $item['fix'];
+			}
+		}
+		return $out;
+	}
+
 	/** Links to fix, for the dashboard card (counted at most every 10 minutes). */
 	public static function problem_count() {
 		$c = get_transient( self::COUNTS );
@@ -680,7 +710,7 @@ class SibLinks_Health {
 		wp_send_json_success( array( 'message' => __( 'The scan started again. The lists fill in gradually; you can come back to this page later.', 'siblinks' ) ) );
 	}
 
-	private static function status_label( $status ) {
+	public static function status_label( $status ) {
 		$labels = array(
 			'draft'   => __( 'Draft', 'siblinks' ),
 			'pending' => __( 'Pending review', 'siblinks' ),
@@ -772,6 +802,7 @@ class SibLinks_Health {
 					?>
 				</p>
 			<?php endif; ?>
+			<?php self::fixed_notice(); ?>
 			<p class="siblinks-scan-note" id="siblinks-health-msg" role="status" aria-live="polite" hidden></p>
 			<?php if ( self::loopback_failed() ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'The site cannot reach itself, so links to addresses that are not pages (for example files, categories or old addresses) cannot be checked here. The rest of the scan works. We will try again in an hour. If this goes on, check "Site Health" in the WordPress tools.', 'siblinks' ); ?></p></div>
@@ -806,7 +837,7 @@ class SibLinks_Health {
 	private static function intro( $tab ) {
 		$text = array(
 			'broken'      => __( 'The address does not exist, and a visitor who clicks lands on an error page. Fix the link or remove it.', 'siblinks' ),
-			'redirect'    => __( 'The link works, but first goes through another address. This slows the visitor down and weakens the link. Replace it with the right address shown next to it.', 'siblinks' ),
+			'redirect'    => __( 'The link works, but first goes through another address. This slows the visitor down and weakens the link. Click "Fix" and we replace it in the page with the right address shown next to it, or copy the address and fix it yourself.', 'siblinks' ),
 			'unpublished' => __( 'The page it links to is not published yet (for example a draft, pending review, scheduled, private or in the trash). Visitors land on an error page. Publish the page or fix the link.', 'siblinks' ),
 			'dead'        => __( 'The content of these pages has no link to any other page or post on the site. A link or two help visitors keep reading, and help Google understand the site.', 'siblinks' ),
 		);
@@ -828,6 +859,7 @@ class SibLinks_Health {
 						<a href="<?php echo esc_url( self::tab_url( $tab ) ); ?>"><?php esc_html_e( 'Clear', 'siblinks' ); ?></a>
 					<?php endif; ?>
 				</form>
+				<?php SibLinks_Export::button( 'health-' . $tab, $search ); ?>
 			<?php endif; ?>
 			<?php if ( $pages > 1 ) : ?>
 				<div class="siblinks-pager">
@@ -913,17 +945,45 @@ class SibLinks_Health {
 		}
 		echo '</div>';
 		self::toolbar( $type, $search, $paged, $pages, $label, false );
+		if ( 'redirect' === $type ) {
+			echo '<p class="siblinks-foot-note">' . esc_html__( '"Fix" changes only the address of the link in the page. Before the change, WordPress keeps the current version in the page\'s revisions, so it can be restored. A page that someone is editing right now is not changed.', 'siblinks' ) . '</p>';
+		}
 		if ( self::LIST_MAX === count( $r[ $type ] ) ) {
 			/* translators: %s: number of links shown. */
 			echo '<p class="siblinks-foot-note">' . esc_html( sprintf( __( 'The first %s links are shown. After you fix them, the next ones appear.', 'siblinks' ), number_format_i18n( self::LIST_MAX ) ) ) . '</p>';
 		}
 	}
 
+	/** After "Fix" the screen is loaded again with the result in the address (numbers only). */
+	private static function fixed_notice() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only numbers for a notice
+		if ( ! isset( $_GET['siblinks_fixed'] ) ) {
+			return;
+		}
+		$fixed  = absint( wp_unslash( $_GET['siblinks_fixed'] ) );
+		$missed = absint( wp_unslash( $_GET['siblinks_missed'] ?? 0 ) );
+		// phpcs:enable
+		$parts = array();
+		if ( $fixed ) {
+			/* translators: %s: number of links. */
+			$parts[] = sprintf( _n( '%s link was fixed in the page.', '%s links were fixed in the page.', $fixed, 'siblinks' ), number_format_i18n( $fixed ) );
+		}
+		if ( $missed ) {
+			/* translators: %s: number of links. */
+			$parts[] = sprintf( _n( '%s link could not be fixed automatically, because its address is not written in the page as it is (for example inside a shortcode or a page builder). Copy the right address and fix it in the editor.', '%s links could not be fixed automatically, because their address is not written in the page as it is (for example inside a shortcode or a page builder). Copy the right address and fix them in the editor.', $missed, 'siblinks' ), number_format_i18n( $missed ) );
+		}
+		if ( $parts ) {
+			echo '<div class="notice notice-' . ( $missed ? 'warning' : 'success' ) . ' inline"><p>' . esc_html( implode( ' ', $parts ) ) . '</p></div>';
+		}
+	}
+
 	private static function group( $pid, array $items, $type ) {
 		$title = SibLinks_Admin::title( $pid );
 		$n     = count( $items );
+		$can   = 'redirect' === $type && SibLinks_Fix::can_fix( $pid );
+		$fixes = $can ? count( array_filter( $items, fn( $i ) => SibLinks_Fix::fixable( $i['fix'] ) ) ) : 0;
 		?>
-		<section class="siblinks-group" aria-labelledby="siblinks-g-<?php echo (int) $pid; ?>">
+		<section class="siblinks-group" aria-labelledby="siblinks-g-<?php echo (int) $pid; ?>" data-post="<?php echo (int) $pid; ?>" data-revisions="<?php echo wp_revisions_enabled( get_post( $pid ) ) ? '1' : ''; ?>">
 			<header class="siblinks-group-head">
 				<div>
 					<h3 id="siblinks-g-<?php echo (int) $pid; ?>" class="siblinks-group-title"><?php echo esc_html( $title ); ?></h3>
@@ -933,6 +993,9 @@ class SibLinks_Health {
 					<a href="<?php echo esc_url( get_permalink( $pid ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View', 'siblinks' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'siblinks' ); ?></span></a>
 					<?php if ( current_user_can( 'edit_post', $pid ) ) : ?>
 						<a class="button button-small" href="<?php echo esc_url( SibLinks_Content::edit_url( $pid ) ); ?>"><?php esc_html_e( 'Edit the page', 'siblinks' ); ?></a>
+					<?php endif; ?>
+					<?php if ( $fixes > 1 ) : ?>
+						<button type="button" class="button button-small button-primary siblinks-fix-all"><?php esc_html_e( 'Fix all on this page', 'siblinks' ); ?></button>
 					<?php endif; ?>
 				</div>
 			</header>
@@ -949,7 +1012,12 @@ class SibLinks_Health {
 							<?php elseif ( 'redirect' === $type && '' !== $item['fix'] ) : ?>
 								<span class="siblinks-label"><?php esc_html_e( 'The right address', 'siblinks' ); ?></span>
 								<span class="siblinks-url ltr is-fix" dir="ltr"><?php echo esc_html( self::readable( $item['fix'] ) ); ?></span>
-								<button type="button" class="button button-small siblinks-copy" data-copy="<?php echo esc_attr( $item['fix'] ); ?>"><?php esc_html_e( 'Copy address', 'siblinks' ); ?></button>
+								<span class="siblinks-fix-actions">
+									<?php if ( $can && SibLinks_Fix::fixable( $item['fix'] ) ) : ?>
+										<button type="button" class="button button-small siblinks-fix" data-key="<?php echo esc_attr( SibLinks_Fix::key( $item['url'] ) ); ?>"><?php esc_html_e( 'Fix', 'siblinks' ); ?></button>
+									<?php endif; ?>
+									<button type="button" class="button button-small siblinks-copy" data-copy="<?php echo esc_attr( $item['fix'] ); ?>"><?php esc_html_e( 'Copy address', 'siblinks' ); ?></button>
+								</span>
 							<?php elseif ( 'redirect' === $type ) : ?>
 								<span class="siblinks-muted"><?php esc_html_e( 'Check where the link leads, and update it to the final address.', 'siblinks' ); ?></span>
 							<?php else : ?>

@@ -10,7 +10,7 @@ function siblinks_uninstall_site() {
 	foreach ( array( 'siblinks_jobs', 'siblinks_suggestions', 'siblinks_links' ) as $table ) {
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- removes the plugin's own tables on uninstall.
 	}
-	foreach ( array( 'siblinks_index_state', 'siblinks_index_dirty', 'siblinks_profile_state', 'siblinks_url_status', 'siblinks_health_more', 'siblinks_health_loopback', 'siblinks_bulk_queue', 'siblinks_queue_lock', 'siblinks_settings', 'siblinks_db_version', 'siblinks_gsc', 'siblinks_server_version' ) as $opt ) {
+	foreach ( array( 'siblinks_index_state', 'siblinks_index_dirty', 'siblinks_profile_state', 'siblinks_url_status', 'siblinks_health_more', 'siblinks_health_loopback', 'siblinks_bulk_queue', 'siblinks_queue_lock', 'siblinks_settings', 'siblinks_db_version', 'siblinks_gsc', 'siblinks_server_version', 'siblinks_strength', 'siblinks_strength_dirty', 'siblinks_strength_try' ) as $opt ) {
 		delete_option( $opt );
 	}
 	delete_post_meta_by_key( '_siblinks_profile_v1' ); // page profiles (what each page is about)

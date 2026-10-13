@@ -239,6 +239,7 @@ class SibLinks_Dashboard {
 			'orphans'   => __( 'No links to them', 'siblinks' ),
 			'unchecked' => __( 'Not checked', 'siblinks' ),
 			'checked'   => __( 'Checked', 'siblinks' ),
+			'links'     => __( 'All pages', 'siblinks' ),
 		);
 		if ( SibLinks_GSC::can_view() ) {
 			$tabs['growth'] = __( 'Worth strengthening', 'siblinks' );
@@ -276,6 +277,7 @@ class SibLinks_Dashboard {
 			'orphans'   => $idx['done'] ? SibLinks_Site::orphans( 1 )['count'] : null,
 			'unchecked' => SibLinks_Site::unchecked( 1, 0, '', current_user_can( 'edit_others_posts' ) ? 0 : get_current_user_id() )['count'],
 			'checked'   => self::checked_count(),
+			'links'     => null,
 			'growth'    => SibLinks_GSC::can_view() && SibLinks_GSC::data() ? count( SibLinks_GSC::growth() ) : null,
 		);
 		if ( ! isset( self::tabs()[ $tab ] ) ) {
@@ -353,6 +355,8 @@ class SibLinks_Dashboard {
 				self::tab_checked( $search, $paged, $offset );
 			} elseif ( 'growth' === $tab ) {
 				self::tab_growth( $search, $paged, $offset );
+			} elseif ( 'links' === $tab ) {
+				self::tab_links( $idx, $search, $paged, $offset );
 			} else {
 				self::tab_open( $search, $paged, $offset );
 			}
@@ -380,8 +384,11 @@ class SibLinks_Dashboard {
 	}
 
 	/** Search box and pagination above (or below) a list. */
-	private static function toolbar( $tab, $search, $paged, $total, $top = true ) {
+	private static function toolbar( $tab, $search, $paged, $total, $top = true, array $keep = array() ) {
 		$pages = (int) ceil( $total / self::PER_PAGE );
+		if ( '' !== $search ) {
+			$keep['s'] = rawurlencode( $search );
+		}
 		?>
 		<div class="siblinks-toolbar<?php echo $top ? '' : ' is-bottom'; ?>">
 			<?php if ( $top ) : ?>
@@ -395,6 +402,9 @@ class SibLinks_Dashboard {
 						<a href="<?php echo esc_url( self::tab_url( $tab ) ); ?>"><?php esc_html_e( 'Clear', 'siblinks' ); ?></a>
 					<?php endif; ?>
 				</form>
+				<?php if ( $total ) : ?>
+					<?php SibLinks_Export::button( $tab, $search ); ?>
+				<?php endif; ?>
 			<?php endif; ?>
 			<?php if ( $pages > 1 ) : ?>
 				<div class="siblinks-pager">
@@ -408,7 +418,7 @@ class SibLinks_Dashboard {
 					echo wp_kses_post(
 						paginate_links(
 							array(
-								'base'      => add_query_arg( 'paged', '%#%', self::tab_url( $tab, '' !== $search ? array( 's' => rawurlencode( $search ) ) : array() ) ),
+								'base'      => add_query_arg( 'paged', '%#%', self::tab_url( $tab, $keep ) ),
 								'format'    => '',
 								'current'   => $paged,
 								'total'     => $pages,
@@ -430,10 +440,13 @@ class SibLinks_Dashboard {
 	}
 
 	/** The page title (to its suggestions screen) with small "view" and "edit" links under it. */
-	private static function page_cell( $pid, $to_screen = true ) {
+	private static function page_cell( $pid, $to_screen = true, $tags = false ) {
 		$title = SibLinks_Admin::title( $pid );
 		?>
 		<a class="siblinks-page-title" href="<?php echo esc_url( $to_screen ? SibLinks_Admin::page_url( $pid ) : get_permalink( $pid ) ); ?>" dir="auto"><?php echo esc_html( $title ); ?></a>
+		<?php if ( $tags && SibLinks_Graph::is_cornerstone( $pid ) ) : ?>
+			<span class="siblinks-tag is-key"><?php esc_html_e( 'Cornerstone page', 'siblinks' ); ?></span>
+		<?php endif; ?>
 		<div class="siblinks-row-links">
 			<a href="<?php echo esc_url( get_permalink( $pid ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View', 'siblinks' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'siblinks' ); ?></span></a>
 			<?php if ( current_user_can( 'edit_post', $pid ) ) : ?>
@@ -474,6 +487,24 @@ class SibLinks_Dashboard {
 		$args  = array();
 		$where = self::open_where( $search, $args );
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT s.post_id) {$where}", $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds placeholders only; the plugin's own table. the SQL fragment holds only placeholders and integers; every value goes through prepare().
+	}
+
+	/** Pages with open suggestions and how many (for the file to download). */
+	public static function open_rows( $search, $limit ) {
+		global $wpdb;
+		$args   = array();
+		$where  = self::open_where( $search, $args );
+		$args[] = (int) $limit;
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT s.post_id, COUNT(*) AS n, MAX(s.id) AS last {$where} GROUP BY s.post_id ORDER BY n DESC, last DESC LIMIT %d", $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds placeholders only; the plugin's own table. every value goes through prepare().
+	}
+
+	/** The last check of each checked page (for the file to download). */
+	public static function checked_rows( $search, $limit ) {
+		global $wpdb;
+		$args   = array();
+		$where  = self::checked_where( $search, $args );
+		$args[] = (int) $limit;
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT j.* {$where} ORDER BY j.id DESC LIMIT %d", $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds placeholders only; the plugin's own table. every value goes through prepare().
 	}
 
 	private static function tab_open( $search, $paged, $offset ) {
@@ -570,12 +601,15 @@ class SibLinks_Dashboard {
 		$admin    = current_user_can( 'manage_options' );
 		$priority = SibLinks_Settings::id_list( 'priority_ids' );
 		$ready    = SibLinks_Inbound::server_ready();
+		$counts   = SibLinks_Graph::counts( $list['ids'] );
+		$out_head = __( 'Links from it', 'siblinks' );
 		?>
 		<table class="widefat striped siblinks-table siblinks-list">
 			<thead><tr>
 				<?php
 				self::th( __( 'Page', 'siblinks' ) );
 				self::th( __( 'Published', 'siblinks' ) );
+				self::th( $out_head, 'siblinks-num-col' );
 				self::th_actions();
 				?>
 			</tr></thead>
@@ -583,8 +617,9 @@ class SibLinks_Dashboard {
 			<?php foreach ( $list['ids'] as $pid ) : ?>
 				<?php $in_url = SibLinks_Inbound::can_run( $pid ) ? SibLinks_Inbound::url( $pid ) : ''; ?>
 				<tr>
-					<td><?php self::page_cell( $pid ); ?></td>
+					<td><?php self::page_cell( $pid, true, true ); ?></td>
 					<td class="siblinks-muted"><?php echo esc_html( get_the_date( '', $pid ) ); ?></td>
+					<td class="siblinks-num-col" data-label="<?php echo esc_attr( $out_head ); ?>"><?php echo esc_html( number_format_i18n( $counts[ $pid ]['out'] ?? 0 ) ); ?></td>
 					<td class="siblinks-actions-col">
 						<div class="siblinks-actions">
 							<?php if ( '' !== $in_url ) : ?>
@@ -739,6 +774,148 @@ class SibLinks_Dashboard {
 		</table>
 		<?php
 		self::toolbar( 'checked', $search, $paged, $total, false );
+	}
+
+	// ------------------------------------------------------------- tab: all pages (0.19.0)
+
+	/** A column heading that sorts the list (and says how it is sorted). */
+	private static function th_sort( $text, $key, $orderby, $order, $search, $cls = '' ) {
+		$on   = $key === $orderby;
+		$next = $on ? ( 'asc' === $order ? 'desc' : 'asc' ) : ( 'title' === $key ? 'asc' : 'desc' );
+		$args = array(
+			'orderby' => $key,
+			'order'   => $next,
+		);
+		if ( '' !== $search ) {
+			$args['s'] = rawurlencode( $search );
+		}
+		$sort = $on ? ( 'asc' === $order ? 'ascending' : 'descending' ) : 'none';
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every value is escaped below; the arrows are fixed HTML entities.
+		printf(
+			'<th scope="col" aria-sort="%1$s"%2$s><a class="siblinks-sort%3$s" href="%4$s">%5$s<span class="siblinks-sort-arrow" aria-hidden="true">%6$s</span></a></th>',
+			esc_attr( $sort ),
+			$cls ? ' class="' . esc_attr( $cls ) . '"' : '',
+			$on ? ' is-on' : '',
+			esc_url( self::tab_url( 'links', $args ) ),
+			esc_html( $text ),
+			$on ? ( 'asc' === $order ? '&#8593;' : '&#8595;' ) : '&#8597;'
+		);
+	}
+
+	/** On a phone the column headings are hidden: a small form sorts the list there. */
+	private static function sort_form( $orderby, $order, $search, $big ) {
+		$by = array(
+			'in-asc'        => __( 'Fewest pages linking to it first', 'siblinks' ),
+			'in-desc'       => __( 'Most pages linking to it first', 'siblinks' ),
+			'out-asc'       => __( 'Fewest links from it first', 'siblinks' ),
+			'title-asc'     => __( 'By title', 'siblinks' ),
+			'strength-desc' => __( 'Strongest first', 'siblinks' ),
+			'strength-asc'  => __( 'Weakest first', 'siblinks' ),
+		);
+		if ( $big ) {
+			unset( $by['strength-desc'], $by['strength-asc'] );
+		}
+		$now = $orderby . '-' . $order;
+		?>
+		<form method="get" class="siblinks-sort-form">
+			<input type="hidden" name="page" value="siblinks-suggestions">
+			<input type="hidden" name="tab" value="links">
+			<?php if ( '' !== $search ) : ?>
+				<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>">
+			<?php endif; ?>
+			<label for="siblinks-sort-by"><?php esc_html_e( 'Sort', 'siblinks' ); ?></label>
+			<select id="siblinks-sort-by" name="sort">
+				<?php foreach ( $by as $key => $label ) : ?>
+					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $now, $key ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<button type="submit" class="button"><?php esc_html_e( 'Sort', 'siblinks' ); ?></button>
+		</form>
+		<?php
+	}
+
+	private static function tab_links( $idx, $search, $paged, $offset ) {
+		echo '<p class="siblinks-tab-intro">' . esc_html__( 'Every published page: how many pages link to it, to how many pages it links, and how strong it is in the links of the site. A link from a strong page helps more, so a link from a strong page to a weak page that matters to you is worth adding. Only links inside the content are counted.', 'siblinks' ) . '</p>';
+		if ( ! $idx['done'] ) {
+			self::empty_state( __( 'The list appears when the scan finishes. You can leave the page open or come back later.', 'siblinks' ), '' );
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only sort of the list
+		$big     = SibLinks_Graph::too_large();
+		$orderby = sanitize_key( wp_unslash( $_GET['orderby'] ?? ( $big ? 'in' : 'strength' ) ) );
+		$order   = sanitize_key( wp_unslash( $_GET['order'] ?? '' ) );
+		$pair = explode( '-', sanitize_key( wp_unslash( $_GET['sort'] ?? '' ) ) );
+		if ( 2 === count( $pair ) ) {
+			list( $orderby, $order ) = $pair;
+		}
+		// phpcs:enable
+		$orderby = in_array( $orderby, $big ? array( 'in', 'out', 'title' ) : array( 'strength', 'in', 'out', 'title' ), true ) ? $orderby : ( $big ? 'in' : 'strength' );
+		$order   = in_array( $order, array( 'asc', 'desc' ), true ) ? $order : ( 'title' === $orderby ? 'asc' : 'desc' );
+		$author  = current_user_can( 'edit_others_posts' ) ? 0 : get_current_user_id();
+		$list    = SibLinks_Graph::pages( $search, $author, $orderby, $order, self::PER_PAGE, $offset );
+		$keep    = array(
+			'orderby' => $orderby,
+			'order'   => $order,
+		);
+		self::toolbar( 'links', $search, $paged, $list['count'], true, $keep );
+		if ( ! $list['rows'] ) {
+			self::empty_state( __( 'There are no published pages yet.', 'siblinks' ), $search );
+			return;
+		}
+		if ( $big ) {
+			echo '<p class="siblinks-scan-note" role="status">' . esc_html__( 'This site has too many pages or links to work out their strength, so only the numbers of links are shown.', 'siblinks' ) . '</p>';
+		} elseif ( ! SibLinks_Graph::data() ) {
+			echo '<p class="siblinks-scan-note" role="status">' . esc_html__( 'The strength of the pages is being worked out. It appears here in a few minutes.', 'siblinks' ) . '</p>';
+		}
+		self::sort_form( $orderby, $order, $search, $big );
+		$head = array(
+			'in'       => __( 'Pages linking to it', 'siblinks' ),
+			'out'      => __( 'Links from it', 'siblinks' ),
+			'strength' => __( 'Strength', 'siblinks' ),
+		);
+		?>
+		<table class="widefat striped siblinks-table siblinks-list siblinks-all">
+			<thead><tr>
+				<?php
+				self::th_sort( __( 'Page', 'siblinks' ), 'title', $orderby, $order, $search );
+				self::th_sort( $head['in'], 'in', $orderby, $order, $search, 'siblinks-num-col' );
+				self::th_sort( $head['out'], 'out', $orderby, $order, $search, 'siblinks-num-col' );
+				if ( ! $big ) {
+					self::th_sort( $head['strength'], 'strength', $orderby, $order, $search, 'siblinks-num-col' );
+				}
+				self::th_actions();
+				?>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $list['rows'] as $r ) : ?>
+				<?php
+				$pid    = $r['id'];
+				$level  = SibLinks_Graph::level( $pid );
+				$in_url = 'high' !== $level && SibLinks_Inbound::can_run( $pid ) ? SibLinks_Inbound::url( $pid ) : '';
+				?>
+				<tr>
+					<td><?php self::page_cell( $pid, true, true ); ?></td>
+					<td class="siblinks-num-col" data-label="<?php echo esc_attr( $head['in'] ); ?>"><?php echo $r['in'] ? esc_html( number_format_i18n( $r['in'] ) ) : '<span class="siblinks-count is-warn">0</span>'; ?></td>
+					<td class="siblinks-num-col" data-label="<?php echo esc_attr( $head['out'] ); ?>"><?php echo esc_html( number_format_i18n( $r['out'] ) ); ?></td>
+					<?php if ( ! $big ) : ?>
+						<td class="siblinks-num-col" data-label="<?php echo esc_attr( $head['strength'] ); ?>">
+							<?php if ( '' !== $level ) : ?>
+								<span class="siblinks-strength siblinks-strength-<?php echo esc_attr( $level ); ?>"><?php echo esc_html( SibLinks_Graph::level_label( $level ) ); ?></span>
+							<?php endif; ?>
+						</td>
+					<?php endif; ?>
+					<td class="siblinks-actions-col">
+						<?php if ( '' !== $in_url ) : ?>
+							<a class="button" href="<?php echo esc_url( $in_url ); ?>"><?php esc_html_e( 'Find pages to link to it', 'siblinks' ); ?></a>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		self::toolbar( 'links', $search, $paged, $list['count'], false, $keep );
+		echo '<p class="siblinks-foot-note">' . esc_html__( 'The strength is worked out on your site from the links between the pages: a page that many pages link to, especially strong pages, is stronger. It is updated a few minutes after pages change. A link through a redirect is counted after it is fixed in Link health. "Find pages to link to it" uses one check.', 'siblinks' ) . '</p>';
 	}
 
 	// ------------------------------------------------------------- tab: growth (Search Console)

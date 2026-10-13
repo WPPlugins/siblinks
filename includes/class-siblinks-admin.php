@@ -187,6 +187,11 @@ class SibLinks_Admin {
 						'confirm'    => __( 'Scan the whole site again? The scan runs in the background and can take a while on a large site. Meanwhile some lists on the dashboard are not shown.', 'siblinks' ),
 						'working'    => __( 'Starting…', 'siblinks' ),
 						'failed'     => __( 'The action failed. Try again.', 'siblinks' ),
+						'fixOne'     => __( 'Replace this link in the page with the right address? WordPress keeps the current version of the page in its revisions, so it can be restored.', 'siblinks' ),
+						'fixAll'     => __( 'Replace all the links of this page that go through a redirect with the right addresses? WordPress keeps the current version of the page in its revisions, so it can be restored.', 'siblinks' ),
+						'noRevs'     => __( 'Revisions are turned off on this site, so this change cannot be undone from WordPress.', 'siblinks' ),
+						'fixing'     => __( 'Fixing…', 'siblinks' ),
+						'expired'    => __( 'This page has been open too long. Reload the page and try again.', 'siblinks' ),
 					),
 				)
 			);

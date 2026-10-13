@@ -57,7 +57,7 @@ class SibLinks_Site {
 			return;
 		}
 		$state = (array) get_option( self::STATE, array() );
-		$work  = (bool) self::queue()['ids'] || empty( $state['done'] ) || (bool) get_option( self::DIRTY, array() ) || self::profiles_pending() || SibLinks_Health::has_pending();
+		$work  = (bool) self::queue()['ids'] || empty( $state['done'] ) || (bool) get_option( self::DIRTY, array() )		|| self::profiles_pending() || SibLinks_Health::has_pending() || SibLinks_Graph::pending();
 		if ( $work ) {
 			wp_schedule_single_event( time() + 90, self::SOON_HOOK );
 		}
@@ -125,6 +125,7 @@ class SibLinks_Site {
 		$t = SibLinks_DB::links_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own tables, or one atomic statement; no WordPress API covers it, and the rows change with every check, so they are not cached.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE source_id = %d OR target_id = %d', $t, $post_id, $post_id ) );
+		SibLinks_Graph::changed();
 	}
 
 	/** Re-read one page and store the internal links it contains. */
@@ -133,6 +134,7 @@ class SibLinks_Site {
 		$t = SibLinks_DB::links_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own tables, or one atomic statement; no WordPress API covers it, and the rows change with every check, so they are not cached.
 		$wpdb->delete( $t, array( 'source_id' => (int) $post_id ) );
+		SibLinks_Graph::changed();
 		if ( 'publish' !== get_post_status( $post_id ) ) {
 			SibLinks_Profile::forget( $post_id );
 			SibLinks_Health::forget( $post_id );
@@ -664,6 +666,7 @@ class SibLinks_Site {
 		self::index_batch( self::BATCH, (bool) $profiles );
 		if ( $profiles ) {
 			SibLinks_Health::verify_batch(); // requests to this site: from cron, not on every dashboard poll
+			SibLinks_Graph::maybe_compute(); // strength of the pages (0.19.0): from cron too, and last
 		}
 		self::schedule_soon();
 	}

@@ -4,7 +4,7 @@ Tags: internal links, seo, link suggestions, broken links, orphan pages
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.18.2
+Stable tag: 0.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,10 @@ The plugin interface is in English and can be translated on translate.wordpress.
 * Suggestions for one page, or for many pages at once from the links dashboard.
 * "Pages that could link here": for a page you want to strengthen, the existing pages that should link to it, and the sentence in each.
 * A links dashboard: pages no other page links to, pages that were never checked, and links added recently.
-* Link health (free, runs on your site and needs no account): broken internal links, links through a redirect, links to unpublished pages, and pages without outgoing internal links.
+* All pages with their internal links: how many pages link to each page, to how many pages it links, and how strong it is in the links of the site. The numbers are also in the lists of posts and pages.
+* Download any list as a CSV file.
+* Cornerstone pages marked in Yoast SEO or Rank Math are suggested first as link targets.
+* Link health (free, runs on your site and needs no account): broken internal links, links through a redirect, links to unpublished pages, and pages without outgoing internal links. Links through a redirect can be fixed with one click.
 * Search Console data without connecting a Google account: upload the Performance export, and pages that Google already shows in positions 4 to 20 are suggested first as link targets.
 
 **Requires a SibLinks account**
@@ -43,6 +46,10 @@ Optional: the connection values can be set in wp-config.php instead of the datab
 = Does the plugin add links by itself? =
 
 No. Every link is added only when you click "Add link", and you can undo it before saving.
+
+= Does the plugin change my pages by itself? =
+
+No. Only "Add link" and, in Link health, "Fix" change a page, and only when you click them. "Fix" replaces the address of a link that goes through a redirect with the right address. Before the change WordPress saves the current version in the page's revisions, so you can restore it.
 
 = Which content is sent? =
 
@@ -84,11 +91,11 @@ The service processes the content to compute suggestions and does not store it. 
 
 The plugin does not connect to Google. The Search Console file you upload is read on your site and not kept; only the numbers per page (clicks, impressions, CTR, average position) are kept in your site's database, and they are never sent to the SibLinks service or anywhere else.
 
-Link health requests only your own site's pages (to see which links are broken or redirect), from your server, and sends nothing to the SibLinks service.
+Link health requests only your own site's pages (to see which links are broken or redirect), from your server, and sends nothing to the SibLinks service. The strength of the pages, the link counts and the files you download are worked out on your site and are not sent anywhere.
 
 == Privacy ==
 
-Page summaries are built on your site and kept in its own post meta (`_siblinks_profile_v1`). Link check results are kept in post meta (`_siblinks_link_check_v1`). Uninstalling the plugin removes its tables, options and post meta.
+Page summaries are built on your site and kept in its own post meta (`_siblinks_profile_v1`). Link check results are kept in post meta (`_siblinks_link_check_v1`). The strength of the pages is kept in the option `siblinks_strength`. Uninstalling the plugin removes its tables, options and post meta.
 
 == Security ==
 
@@ -97,6 +104,13 @@ Page summaries are built on your site and kept in its own post meta (`_siblinks_
 * Every action checks the user's permissions and a security token.
 
 == Changelog ==
+
+= 0.19.0 =
+* New "All pages" tab on the links dashboard: how many pages link to each page, to how many pages it links, and how strong it is in the links of the site (worked out on your site), with sorting.
+* An "Internal links" column in the lists of posts and pages.
+* Link health: "Fix" and "Fix all on this page" replace links that go through a redirect with the right address, in the block editor, the classic editor and Elementor. The previous version is kept in the page's revisions.
+* "Download" on every list of the dashboard and of Link health (CSV, opens in Excel).
+* Cornerstone pages (Yoast SEO) and pillar content (Rank Math) are suggested first as link targets. You can turn this off in the settings.
 
 = 0.18.2 =
 * New design for the Settings screen, with the connection status at the top and three steps to connect a new site.
