@@ -260,6 +260,8 @@ class SibLinks_Admin {
 					'inSending'   => __( 'Reading the chosen pages and sending them…', 'siblinks' ),
 					'inSearching' => __( 'Looking for matching sentences…', 'siblinks' ),
 					'inDone'      => __( 'The search is done. Loading the results…', 'siblinks' ),
+					'adding'      => __( 'Adding the link…', 'siblinks' ),
+					'removing'    => __( 'Removing the link…', 'siblinks' ),
 				),
 			)
 		);
@@ -956,7 +958,7 @@ class SibLinks_Admin {
 					<?php endforeach; ?>
 					</tbody>
 				</table>
-				<p class="siblinks-foot-note"><?php esc_html_e( 'Add the link in the editor, on the highlighted words, and save. The next time you open this screen we find the link and mark the suggestion as done.', 'siblinks' ); ?></p>
+				<p class="siblinks-foot-note"><?php esc_html_e( '"Add link" puts the link on the highlighted words and saves the page. The version before the change is kept in the revisions of the page. Where there is no "Add link", add the link in the editor and save: the next time you open this screen we find the link and mark the suggestion as done.', 'siblinks' ); ?></p>
 			<?php elseif ( $job && 'done' === $job['status'] ) : ?>
 				<div class="siblinks-empty-box"><p>
 					<?php if ( $other ) : ?>
@@ -1019,6 +1021,8 @@ class SibLinks_Admin {
 		);
 		list( $level, $level_label ) = self::strength( $it['strength'] ?? 'mid' );
 		$is_new                      = 'new' === $it['status'];
+		// "Add link" only where it can work: the words are plain text in the stored page.
+		$addable                     = $is_new && ! $stale && $url && '' === SibLinks_Apply::can_apply( $it );
 		?>
 		<tr role="listitem" data-id="<?php echo (int) $it['id']; ?>" data-target="<?php echo (int) $target; ?>" class="siblinks-row siblinks-status-<?php echo esc_attr( $it['status'] ); ?>">
 			<td role="presentation" class="siblinks-col-sentence">
@@ -1040,11 +1044,17 @@ class SibLinks_Admin {
 			<td role="presentation" class="siblinks-col-actions">
 				<?php if ( $is_new ) : ?>
 					<div class="siblinks-actions">
+						<?php if ( $addable ) : ?>
+							<button type="button" class="button button-primary siblinks-apply"><?php esc_html_e( 'Add link', 'siblinks' ); ?></button>
+						<?php endif; ?>
 						<button type="button" class="button siblinks-copy" data-url="<?php echo esc_attr( $url ); ?>"><?php esc_html_e( 'Copy link', 'siblinks' ); ?></button>
 						<button type="button" class="button siblinks-set" data-status="done"><?php esc_html_e( 'Done', 'siblinks' ); ?></button>
 						<button type="button" class="button-link siblinks-set" data-status="dismissed"><?php esc_html_e( 'Not relevant', 'siblinks' ); ?></button>
 					</div>
 					<div class="siblinks-actions-secondary">
+						<?php if ( ! $addable ) : ?>
+							<a class="siblinks-in-editor" href="<?php echo esc_url( SibLinks_Content::edit_url( (int) $it['post_id'] ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Add in the editor', 'siblinks' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'siblinks' ); ?></span></a>
+						<?php endif; ?>
 						<button type="button" class="button-link siblinks-edit-anchor"><?php esc_html_e( 'Choose other words', 'siblinks' ); ?></button>
 						<?php if ( current_user_can( 'edit_others_posts' ) ) : ?>
 							<button type="button" class="button-link siblinks-block" data-title="<?php echo esc_attr( $title ); ?>"><?php esc_html_e( "Don't suggest this page", 'siblinks' ); ?></button>

@@ -57,9 +57,11 @@ class SibLinks_Fix {
 	 * tab, a save from there would bring the old links back). WordPress's own lock only reports
 	 * other users, so the lock time is read here too.
 	 *
+	 * @param int    $post_id The page.
+	 * @param string $own     What to say when the current user has it open (default: the text for "Fix").
 	 * @return string '' when the page is free, else the message to show.
 	 */
-	private static function open_in_editor( $post_id ) {
+	public static function open_in_editor( $post_id, $own = '' ) {
 		if ( function_exists( 'wp_check_post_lock' ) ) {
 			$editor = wp_check_post_lock( $post_id );
 			if ( $editor ) {
@@ -72,7 +74,7 @@ class SibLinks_Fix {
 		/** This filter is documented in wp-admin/includes/post.php */
 		$window = (int) apply_filters( 'wp_check_post_lock_window', 150 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the core filter, read with its default.
 		if ( isset( $lock[1] ) && get_current_user_id() === (int) $lock[1] && (int) $lock[0] > time() - $window ) {
-			return __( 'This page is open in the editor, maybe in another tab. Close the editor first (save your changes there if there are any), and then click "Fix".', 'siblinks' );
+			return '' !== $own ? $own : __( 'This page is open in the editor, maybe in another tab. Close the editor first (save your changes there if there are any), and then click "Fix".', 'siblinks' );
 		}
 		return '';
 	}
@@ -93,6 +95,19 @@ class SibLinks_Fix {
 		if ( '' !== $busy ) {
 			return new WP_Error( 'locked', $busy );
 		}
+		// The same lock as "Add link": two changes to one page at once would lose one of them.
+		if ( ! SibLinks_Apply::lock( $post_id ) ) {
+			return new WP_Error( 'busy', SibLinks_Apply::message( 'busy' ) );
+		}
+		try {
+			return self::fix_locked( $post_id, $post, $only );
+		} finally {
+			SibLinks_Apply::unlock( $post_id );
+		}
+	}
+
+	/** fix_page(), once the page is locked for this request. */
+	private static function fix_locked( $post_id, $post, array $only ) {
 		$map = array();
 		foreach ( SibLinks_Health::page_redirects( $post_id ) as $url => $fix ) {
 			if ( self::fixable( $fix ) && ( ! $only || in_array( self::key( $url ), $only, true ) ) ) {
@@ -173,7 +188,7 @@ class SibLinks_Fix {
 	}
 
 	/** Save a revision of the page as it is now; with $always, even when its post fields did not change. */
-	private static function revision( $post_id, $always ) {
+	public static function revision( $post_id, $always ) {
 		if ( $always ) {
 			add_filter( 'wp_save_post_revision_check_for_changes', '__return_false' );
 		}

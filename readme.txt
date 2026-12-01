@@ -4,7 +4,7 @@ Tags: internal links, seo, link suggestions, broken links, orphan pages
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.19.0
+Stable tag: 0.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,13 +12,14 @@ Internal link suggestions for every page and post: the sentence to link and the 
 
 == Description ==
 
-SibLinks reads a page and suggests where it should link to other pages of the same site: the exact sentence, the words to link, and the page to link to, with a short reason. You add the link with one click in the block editor, the classic editor or Elementor, or mark it on the published page with any page builder.
+SibLinks reads a page and suggests where it should link to other pages of the same site: the exact sentence, the words to link, and the page to link to, with a short reason. You add the link with one click, from the suggestions screen or inside the block editor, the classic editor or Elementor, or mark it on the published page with any page builder.
 
 The plugin interface is in English and can be translated on translate.wordpress.org. Link suggestions are built for Hebrew content: on sites in other languages they are fewer and less precise.
 
 **What you get**
 
 * Suggestions for one page, or for many pages at once from the links dashboard.
+* "Add link" on the suggestions screen: the link goes into the page without opening the editor, with "Undo". The version before the change is kept in the page's revisions.
 * "Pages that could link here": for a page you want to strengthen, the existing pages that should link to it, and the sentence in each.
 * A links dashboard: pages no other page links to, pages that were never checked, and links added recently.
 * All pages with their internal links: how many pages link to each page, to how many pages it links, and how strong it is in the links of the site. The numbers are also in the lists of posts and pages.
@@ -45,11 +46,15 @@ Optional: the connection values can be set in wp-config.php instead of the datab
 
 = Does the plugin add links by itself? =
 
-No. Every link is added only when you click "Add link", and you can undo it before saving.
+No. Every link is added only when you click "Add link". In an editor you can undo it before saving. On the suggestions screen "Add link" saves the page, and "Undo" takes the link out again.
 
 = Does the plugin change my pages by itself? =
 
-No. Only "Add link" and, in Link health, "Fix" change a page, and only when you click them. "Fix" replaces the address of a link that goes through a redirect with the right address. Before the change WordPress saves the current version in the page's revisions, so you can restore it.
+No. Only "Add link" and, in Link health, "Fix" change a page, and only when you click them. "Add link" puts a link on the suggested words and changes nothing else. "Fix" replaces the address of a link that goes through a redirect with the right address. Before the change WordPress saves the current version in the page's revisions, so you can restore it.
+
+= Why do some suggestions have no "Add link" on the suggestions screen? =
+
+The link is added from that screen only where the suggested words are plain text in the page as it is stored: in the content of the classic editor or the block editor, or in a Text Editor widget of Elementor. When the words are inside formatting, a shortcode or another builder, add the link in the editor. In any doubt the plugin leaves the page as it is.
 
 = Which content is sent? =
 
@@ -104,6 +109,11 @@ Page summaries are built on your site and kept in its own post meta (`_siblinks_
 * Every action checks the user's permissions and a security token.
 
 == Changelog ==
+
+= 0.20.0 =
+* "Add link" on a page's suggestions screen: the link is added to the page without opening the editor, in the content of the classic editor and the block editor and in Elementor's Text Editor widget. "Undo" takes it out again, and the version before the change is kept in the page's revisions.
+* The page is checked after the change, as a visitor sees it. If the link is not there, the page is put back as it was.
+* Where the link cannot be added from the screen, "Add in the editor" opens the page.
 
 = 0.19.0 =
 * New "All pages" tab on the links dashboard: how many pages link to each page, to how many pages it links, and how strong it is in the links of the site (worked out on your site), with sorting.

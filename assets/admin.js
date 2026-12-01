@@ -28,7 +28,8 @@
 				var msg = (r.status === 403 || text.trim() === '-1') ? T.expired : T.badResponse;
 				return { success: false, data: { message: msg }, fatal: true, httpStatus: r.status, expired: msg === T.expired };
 			});
-		}, function () {
+		}).catch(function () {
+			// No answer, or an answer that could not be read: the caller always gets an object.
 			return { success: false, data: { message: T.netError }, network: true };
 		});
 	}
@@ -389,6 +390,103 @@
 			});
 			return;
 		}
+	});
+
+	// ---------------------------------------------------------------- "Add link": the link goes into the page, no editor
+	var applying = false; // one change at a time: two links added to a page at once would lose one
+
+	/** The number on the "Links from this page" tab. */
+	function bumpCount(by) {
+		var el = document.querySelector('#siblinks-tabbtn-out .siblinks-count');
+		if (!el) return;
+		var n = (parseInt(el.textContent.replace(/[^0-9]/g, ''), 10) || 0) + by;
+		el.textContent = String(Math.max(0, n));
+	}
+
+	/** A line under the sentence of a row (a refusal, or why an undo failed). */
+	function rowNote(row, text) {
+		var cell = row.querySelector('.siblinks-col-sentence') || row.firstElementChild;
+		var note = row.querySelector('.siblinks-apply-note');
+		if (!note) {
+			note = document.createElement('div');
+			note.className = 'siblinks-note siblinks-apply-note';
+			note.setAttribute('role', 'alert');
+			cell.appendChild(note);
+		}
+		note.textContent = text;
+	}
+
+	document.addEventListener('click', function (e) {
+		var btn = e.target.closest('.siblinks-apply');
+		if (!btn) return;
+		var row = btn.closest('tr');
+		if (applying || row.classList.contains('siblinks-pending')) return;
+		applying = true;
+		var label = btn.textContent;
+		btn.textContent = T.adding;
+		row.classList.add('siblinks-pending');
+		post('siblinks_apply', { id: row.getAttribute('data-id') }).then(function (res) {
+			applying = false;
+			row.classList.remove('siblinks-pending');
+			btn.textContent = label;
+			var d = res.data || {};
+			if (!res.success) {
+				rowNote(row, d.message || T.failed);
+				// A page that is open in an editor, or a save that failed, may work on the next try.
+				// Anything else will not: the editor is the way.
+				if (['locked', 'busy', 'save'].indexOf(d.code) === -1 && !res.network && !res.fatal) btn.remove();
+				else btn.focus();
+				return;
+			}
+			bumpCount(-1);
+			var original = row.innerHTML;
+			var cols = row.children.length;
+			row.innerHTML = '';
+			var td = document.createElement('td');
+			td.colSpan = cols;
+			td.className = 'siblinks-undo-cell siblinks-applied-cell';
+			var msg = document.createElement('span');
+			msg.setAttribute('role', 'status');
+			msg.className = 'siblinks-ok';
+			msg.textContent = d.message || '';
+			td.appendChild(msg);
+			row.appendChild(td);
+			if (!d.undo) return;
+			var undo = document.createElement('button');
+			undo.type = 'button';
+			undo.className = 'button-link';
+			undo.textContent = T.undo;
+			td.appendChild(document.createTextNode(' '));
+			td.appendChild(undo);
+			undo.focus();
+			undo.addEventListener('click', function () {
+				if (applying) return;
+				applying = true;
+				undo.disabled = true;
+				undo.textContent = T.removing;
+				post('siblinks_apply_undo', { id: row.getAttribute('data-id') }).then(function (back) {
+					applying = false;
+					if (!back.success) {
+						// The link stays in the page: say why, and leave the row as "added".
+						msg.className = 'siblinks-error';
+						msg.textContent = (back.data && back.data.message) || T.failed;
+						var code = back.data && back.data.code;
+						if (code === 'locked' || code === 'busy' || back.network) {
+							undo.disabled = false;
+							undo.textContent = T.undo;
+						} else {
+							undo.remove();
+						}
+						return;
+					}
+					bumpCount(1);
+					row.innerHTML = original;
+					delete pickers[row.getAttribute('data-id')]; // the old picker belonged to the replaced markup
+					var first = row.querySelector('.siblinks-apply') || row.querySelector('.siblinks-copy');
+					if (first) first.focus();
+				});
+			});
+		});
 	});
 
 	document.addEventListener('click', function (e) {

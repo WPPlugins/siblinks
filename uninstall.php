@@ -13,6 +13,8 @@ function siblinks_uninstall_site() {
 	foreach ( array( 'siblinks_index_state', 'siblinks_index_dirty', 'siblinks_profile_state', 'siblinks_url_status', 'siblinks_health_more', 'siblinks_health_loopback', 'siblinks_bulk_queue', 'siblinks_queue_lock', 'siblinks_settings', 'siblinks_db_version', 'siblinks_gsc', 'siblinks_server_version', 'siblinks_strength', 'siblinks_strength_dirty', 'siblinks_strength_try' ) as $opt ) {
 		delete_option( $opt );
 	}
+	// "Add link": a lock row left by a request that died, and what is kept for "Undo".
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'siblinks_apply_lock_' ) . '%', $wpdb->esc_like( '_transient_siblinks_undo_' ) . '%', $wpdb->esc_like( '_transient_timeout_siblinks_undo_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- removes the plugin's own rows on uninstall; no WordPress API deletes by prefix.
 	delete_post_meta_by_key( '_siblinks_profile_v1' ); // page profiles (what each page is about)
 	delete_post_meta_by_key( '_siblinks_link_check_v1' ); // links to fix, per page
 	delete_transient( 'siblinks_plan' );
