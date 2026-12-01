@@ -4,7 +4,7 @@ Tags: internal links, seo, link suggestions, broken links, orphan pages
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.20.0
+Stable tag: 0.21.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,8 @@ The plugin interface is in English and can be translated on translate.wordpress.
 **What you get**
 
 * Suggestions for one page, or for many pages at once from the links dashboard.
-* "Add link" on the suggestions screen: the link goes into the page without opening the editor, with "Undo". The version before the change is kept in the page's revisions.
+* "To approve": the open suggestions of the whole site on one screen, one at a time, the most useful first. Approve with a click or with the keyboard, and the link goes into the page without opening the editor, with "Undo". When revisions are on, the version before the change is kept in the page's revisions.
+* "Add link" also on the suggestions screen of each page.
 * "Pages that could link here": for a page you want to strengthen, the existing pages that should link to it, and the sentence in each.
 * A links dashboard: pages no other page links to, pages that were never checked, and links added recently.
 * All pages with their internal links: how many pages link to each page, to how many pages it links, and how strong it is in the links of the site. The numbers are also in the lists of posts and pages.
@@ -46,11 +47,15 @@ Optional: the connection values can be set in wp-config.php instead of the datab
 
 = Does the plugin add links by itself? =
 
-No. Every link is added only when you click "Add link". In an editor you can undo it before saving. On the suggestions screen "Add link" saves the page, and "Undo" takes the link out again.
+No. Every link is added only when you approve it with "Add link" (on the "To approve" screen, the Enter key does the same). There is no "approve all". In an editor you can undo it before saving. On the SibLinks screens "Add link" saves the page, and "Undo" takes the link out again.
 
 = Does the plugin change my pages by itself? =
 
 No. Only "Add link" and, in Link health, "Fix" change a page, and only when you click them. "Add link" puts a link on the suggested words and changes nothing else. "Fix" replaces the address of a link that goes through a redirect with the right address. Before the change WordPress saves the current version in the page's revisions, so you can restore it.
+
+= In which order does "To approve" show the suggestions? =
+
+By what your site already knows: first links to pages you marked as preferred, then to pages no other page links to, to pages Search Console shows in positions 4 to 20 (when you uploaded its data), to cornerstone pages, and then by how strong the match is. Each card says in words why it comes first. The order is worked out on your site.
 
 = Why do some suggestions have no "Add link" on the suggestions screen? =
 
@@ -75,6 +80,7 @@ Yes. In the block editor, the classic editor and Elementor (Text Editor widget) 
 3. Link health: broken internal links, links through a redirect and links to unpublished pages.
 4. "Pages that could link here" for a page you want to strengthen.
 5. Settings: Site ID, Secret and who can run a check.
+6. "To approve": one suggestion at a time, with the keyboard.
 
 == External services ==
 
@@ -109,6 +115,11 @@ Page summaries are built on your site and kept in its own post meta (`_siblinks_
 * Every action checks the user's permissions and a security token.
 
 == Changelog ==
+
+= 0.21.0 =
+* New "To approve" screen: every open suggestion of the site, one card at a time, with the sentence in its paragraph, the page the link leads to, and why it is worth adding now. Add link, Skip, Not relevant and Choose other words, with keyboard shortcuts and "Undo".
+* The number of suggestions that wait is shown next to "To approve" in the SibLinks menu.
+* Authors see the suggestions of their own pages; editors and admins see all of them.
 
 = 0.20.0 =
 * "Add link" on a page's suggestions screen: the link is added to the page without opening the editor, in the content of the classic editor and the block editor and in Elementor's Text Editor widget. "Undo" takes it out again, and the version before the change is kept in the page's revisions.

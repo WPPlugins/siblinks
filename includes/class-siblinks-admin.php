@@ -99,6 +99,7 @@ class SibLinks_Admin {
 	/** Hook suffixes of our screens, as WordPress returned them (the submenu ones depend on the menu title). */
 	private static $hooks = array(
 		'dash'     => '',
+		'queue'    => '',
 		'health'   => '',
 		'settings' => '',
 	);
@@ -107,6 +108,13 @@ class SibLinks_Admin {
 	public static function menus() {
 		self::$hooks['dash'] = (string) add_menu_page( 'SibLinks', 'SibLinks', 'edit_posts', self::PAGE, array( __CLASS__, 'render_page' ), self::menu_icon(), 26 );
 		add_submenu_page( self::PAGE, __( 'SibLinks: Links dashboard', 'siblinks' ), __( 'Links dashboard', 'siblinks' ), 'edit_posts', self::PAGE, array( __CLASS__, 'render_page' ) );
+		// "To approve", with the number of suggestions that wait (the way WordPress shows pending comments).
+		$waiting = SibLinks_Settings::is_configured() ? SibLinks_Queue::count() : 0;
+		$bubble  = '';
+		if ( $waiting ) {
+			$bubble = ' <span class="awaiting-mod"><span class="screen-reader-text">' . esc_html__( 'Suggestions waiting:', 'siblinks' ) . '</span> <span class="siblinks-q-bubble">' . esc_html( number_format_i18n( $waiting ) ) . '</span></span>';
+		}
+		self::$hooks['queue']    = (string) add_submenu_page( self::PAGE, __( 'SibLinks: To approve', 'siblinks' ), esc_html__( 'To approve', 'siblinks' ) . $bubble, 'edit_posts', SibLinks_Queue::PAGE, array( 'SibLinks_Queue', 'render' ) );
 		self::$hooks['health']   = (string) add_submenu_page( self::PAGE, __( 'Link health', 'siblinks' ), __( 'Link health', 'siblinks' ), SibLinks_Health::CAP, SibLinks_Health::PAGE, array( 'SibLinks_Health', 'render' ) );
 		self::$hooks['settings'] = (string) add_submenu_page( self::PAGE, __( 'SibLinks: Settings', 'siblinks' ), __( 'Settings', 'siblinks' ), 'manage_options', self::SETTINGS, array( 'SibLinks_Settings', 'render' ) );
 	}
@@ -198,6 +206,12 @@ class SibLinks_Admin {
 			return;
 		}
 		wp_enqueue_script( 'siblinks-anchor-picker', SIBLINKS_URL . 'assets/anchor-picker.js', array(), SIBLINKS_VERSION, true );
+		if ( self::$hooks['queue'] === $hook ) {
+			wp_enqueue_style( 'siblinks-queue', SIBLINKS_URL . 'assets/queue.css', array( 'siblinks-admin' ), SIBLINKS_VERSION );
+			wp_enqueue_script( 'siblinks-queue', SIBLINKS_URL . 'assets/queue.js', array( 'siblinks-anchor-picker' ), SIBLINKS_VERSION, true );
+			wp_localize_script( 'siblinks-queue', 'SibLinksQueue', SibLinks_Queue::script_data() );
+			return;
+		}
 		self::i18n_script( 'siblinks-admin', 'admin.js', array( 'siblinks-anchor-picker' ) );
 
 		$post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen argument.

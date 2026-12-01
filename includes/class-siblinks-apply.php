@@ -167,7 +167,8 @@ class SibLinks_Apply {
 		if ( '' === trim( (string) $row['anchor_hint'] ) ) {
 			return self::error( 'noHint' );
 		}
-		$url = $target && $target !== $post_id && SibLinks_Jobs::valid_target( $target ) ? get_permalink( $target ) : '';
+		// A page the site owner took out of the suggestions ("Don't suggest this page") gets no link.
+		$url = $target && $target !== $post_id && SibLinks_Jobs::valid_target( $target, array_flip( SibLinks_Settings::id_list( 'excluded_ids' ) ) ) ? get_permalink( $target ) : '';
 		$url = $url ? esc_url_raw( $url ) : '';
 		if ( '' === $url ) {
 			return self::error( 'target' );
@@ -277,6 +278,54 @@ class SibLinks_Apply {
 		$before     = self::link_tags( $old, $url, $was_nested );
 		$after      = self::link_tags( $changed, $url, $is_nested );
 		return $after === $before + 1 && ( ! $is_nested || $was_nested );
+	}
+
+	/**
+	 * The text around the sentence of a suggestion, in the stored page (for the approval screen).
+	 *
+	 * @param array $row A row of the suggestions table.
+	 * @return array{before:string,after:string} Empty strings when the sentence is not found there.
+	 */
+	public static function context( array $row ) {
+		$none    = array(
+			'before' => '',
+			'after'  => '',
+		);
+		$post_id = (int) $row['post_id'];
+		$post    = get_post( $post_id );
+		if ( ! $post ) {
+			return $none;
+		}
+		$sources = array();
+		if ( SibLinks_Content::is_elementor( $post_id ) ) {
+			$walk = function ( $els ) use ( &$walk, &$sources ) {
+				foreach ( (array) $els as $el ) {
+					if ( ! is_array( $el ) ) {
+						continue;
+					}
+					if ( 'text-editor' === ( $el['widgetType'] ?? '' ) && isset( $el['settings']['editor'] ) && is_string( $el['settings']['editor'] ) ) {
+						$sources[] = $el['settings']['editor'];
+					}
+					if ( ! empty( $el['elements'] ) ) {
+						$walk( $el['elements'] );
+					}
+				}
+			};
+			$walk( self::elementor_data( $post_id ) );
+		} else {
+			$sources[] = (string) $post->post_content;
+		}
+		foreach ( $sources as $src ) {
+			$found = SibLinks_Textmatch::context( $src, $row['sentence'] );
+			if ( $found ) {
+				// Shortcode tags are not text a visitor reads.
+				return array(
+					'before' => trim( (string) preg_replace( '/\s+/u', ' ', SibLinks_Profile::strip_shortcode_tags( $found['before'] ) ) ),
+					'after'  => trim( (string) preg_replace( '/\s+/u', ' ', SibLinks_Profile::strip_shortcode_tags( $found['after'] ) ) ),
+				);
+			}
+		}
+		return $none;
 	}
 
 	/** '' when "Add link" can work for this suggestion, else the refusal code. Saves nothing. */

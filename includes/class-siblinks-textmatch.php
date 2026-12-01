@@ -83,6 +83,12 @@ class SibLinks_Textmatch {
 				}
 			}
 		}
+		$sets['none'] = array();
+		foreach ( array( array( 0xAD, 0xAD ), array( 0x200B, 0x200F ), array( 0x202A, 0x202E ), array( 0x2066, 0x2069 ), array( 0xFEFF, 0xFEFF ), array( 0xFFFC, 0xFFFC ) ) as $r ) {
+			for ( $cp = $r[0]; $cp <= $r[1]; $cp++ ) {
+				$sets['none'][ self::utf8( $cp ) ] = true;
+			}
+		}
 		$sets['ellipsis'] = self::utf8( 0x2026 );
 		$sets['times']    = self::utf8( 0xD7 );
 		self::$sets       = $sets;
@@ -290,6 +296,13 @@ class SibLinks_Textmatch {
 			}
 			if ( ! in_array( $name, self::INLINE, true ) ) {
 				$break( $i );
+			} elseif ( 'br' === $name ) {
+				// A line break separates words. Matching ignores white space, so only the text shown
+				// around a sentence changes.
+				$v['chars'][] = "\n";
+				$v['start'][] = $i;
+				$v['end'][]   = $tag_end;
+				$v['flag'][]  = ( $in_a ? self::IN_A : 0 ) | ( $nolnk ? self::NOLINK : 0 );
 			}
 			$i = $tag_end;
 			if ( ! $closing && ! $void && in_array( $name, self::RAW, true ) ) {
@@ -299,6 +312,24 @@ class SibLinks_Textmatch {
 		}
 		self::$last = array( $src, $v );
 		return $v;
+	}
+
+	/**
+	 * The view, normalized and packed for searching. Kept with the last view: the suggestions of
+	 * one page ask about the same content many times.
+	 *
+	 * @return array{0:string[],1:int[],2:string}
+	 */
+	private static function normalized( $src, array $v ) {
+		if ( $src === self::$last[0] && isset( self::$last[2] ) ) {
+			return self::$last[2];
+		}
+		list( $vn, $vmap ) = self::normalize( $v['chars'] );
+		$out               = array( $vn, $vmap, self::pack( $vn ) );
+		if ( $src === self::$last[0] ) {
+			self::$last[2] = $out;
+		}
+		return $out;
 	}
 
 	/** Add the text of $src[$from, $to) (no "<" inside) to the view. False when it is not valid UTF-8. */
@@ -426,6 +457,90 @@ class SibLinks_Textmatch {
 		return is_string( $value ) && '' !== $value && false !== strpos( self::key( self::plain( $value ) ), $k );
 	}
 
+	// ------------------------------------------------------------- the text around a sentence
+
+	/**
+	 * The text before and after a sentence in the same paragraph of stored HTML, for showing the
+	 * sentence in its place (0.21.0). Plain text, cut at a word.
+	 *
+	 * @param string $src      HTML as stored.
+	 * @param string $sentence The sentence.
+	 * @param int    $max      At most this many characters on each side.
+	 * @return array{before:string,after:string}|null Null when the sentence is not found.
+	 */
+	public static function context( $src, $sentence, $max = 200 ) {
+		$sc = self::chars( $sentence );
+		$v  = self::view( $src );
+		if ( ! $sc || null === $v ) {
+			return null;
+		}
+		list( $vn, $vmap, $hay ) = self::normalized( (string) $src, $v );
+		list( $sn )              = self::normalize( $sc );
+		$p                       = $sn ? self::find( $hay, self::pack( $sn ), 0, count( $vn ) ) : -1;
+		if ( $p < 0 ) {
+			return null;
+		}
+		$a      = $vmap[ $p ];
+		$b      = $vmap[ $p + count( $sn ) - 1 ];
+		$chars  = $v['chars'];
+		$n      = count( $chars );
+		$before = array();
+		// A paragraph ends at a block tag, and in content without tags at an empty line.
+		$stop = max( 0, $a - 4 * $max ); // far more than is shown
+		for ( $i = $a - 1; $i >= $stop && self::BREAK_CHAR !== $chars[ $i ]; $i-- ) {
+			if ( "\n" === $chars[ $i ] && $i > 0 && ( "\n" === $chars[ $i - 1 ] || ( "\r" === $chars[ $i - 1 ] && $i > 1 && "\n" === $chars[ $i - 2 ] ) ) ) {
+				break;
+			}
+			$before[] = $chars[ $i ];
+		}
+		$after = array();
+		$stop  = min( $n, $b + 1 + 4 * $max );
+		for ( $i = $b + 1; $i < $stop && self::BREAK_CHAR !== $chars[ $i ]; $i++ ) {
+			if ( "\n" === $chars[ $i ] && $i + 1 < $n && ( "\n" === $chars[ $i + 1 ] || ( "\r" === $chars[ $i + 1 ] && $i + 2 < $n && "\n" === $chars[ $i + 2 ] ) ) ) {
+				break;
+			}
+			$after[] = $chars[ $i ];
+		}
+		return array(
+			'before' => self::cut_words( array_reverse( $before ), $max, true ),
+			'after'  => self::cut_words( $after, $max, false ),
+		);
+	}
+
+	/** Characters as tidy text of at most $max characters, cut at a space ($tail: keep the end). */
+	private static function cut_words( array $chars, $max, $tail ) {
+		$sets = self::sets();
+		$out  = array();
+		$gap  = false;
+		foreach ( $chars as $c ) {
+			if ( isset( $sets['skip'][ $c ] ) ) {
+				// White space becomes one space; marks that take no room (a soft hyphen, zero-width
+				// and direction marks) are dropped, so they never split a word.
+				if ( strlen( $c ) < 2 || ! isset( $sets['none'][ $c ] ) ) {
+					$gap = (bool) $out;
+				}
+				continue;
+			}
+			if ( $gap ) {
+				$out[] = ' ';
+				$gap   = false;
+			}
+			$out[] = $c;
+		}
+		if ( count( $out ) <= $max ) {
+			return implode( '', $out );
+		}
+		$dots = self::sets()['ellipsis'];
+		if ( $tail ) {
+			$out = array_slice( $out, -$max );
+			$cut = array_search( ' ', $out, true );
+			return $dots . ' ' . implode( '', false === $cut ? $out : array_slice( $out, $cut + 1 ) );
+		}
+		$out  = array_slice( $out, 0, $max );
+		$keys = array_keys( $out, ' ', true );
+		return implode( '', $keys ? array_slice( $out, 0, end( $keys ) ) : $out ) . ' ' . $dots;
+	}
+
 	// ------------------------------------------------------------- the edit
 
 	/**
@@ -450,16 +565,15 @@ class SibLinks_Textmatch {
 		if ( null === $v || ! $sc ) {
 			return array( 'error' => null === $v ? 'cantApply' : 'notFound' );
 		}
-		list( $vn, $vmap ) = self::normalize( $v['chars'] );
-		list( $sn )        = self::normalize( $sc );
-		list( $hn )        = self::normalize( $hc );
+		list( $vn, $vmap, $hay ) = self::normalized( $src, $v );
+		list( $sn )              = self::normalize( $sc );
+		list( $hn )              = self::normalize( $hc );
 		if ( ! $sn ) {
 			return array( 'error' => 'notFound' );
 		}
 		if ( ! $hn ) {
 			return array( 'error' => 'noHint' );
 		}
-		$hay    = self::pack( $vn );
 		$needle = self::pack( $sn );
 		$words  = self::pack( $hn );
 		$total  = count( $vn );

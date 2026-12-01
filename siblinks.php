@@ -3,7 +3,7 @@
  * Plugin Name:       SibLinks
  * Plugin URI:        https://www.siblinks.co.il/
  * Description:       Internal link suggestions for every page and post: which sentence to link, and to which page. Uses the SibLinks service.
- * Version:           0.20.0
+ * Version:           0.21.0
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            SibLinks
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SIBLINKS_VERSION', '0.20.0' );
+define( 'SIBLINKS_VERSION', '0.21.0' );
 define( 'SIBLINKS_DB_VERSION', '3' );
 define( 'SIBLINKS_FILE', __FILE__ );
 define( 'SIBLINKS_DIR', plugin_dir_path( __FILE__ ) );
@@ -37,6 +37,7 @@ require_once SIBLINKS_DIR . 'includes/class-siblinks-graph.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-fix.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-textmatch.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-apply.php';
+require_once SIBLINKS_DIR . 'includes/class-siblinks-queue.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-export.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-dashboard.php';
 require_once SIBLINKS_DIR . 'includes/class-siblinks-admin.php';
@@ -81,5 +82,6 @@ add_action( 'init', array( 'SibLinks_Editor', 'init' ) );
 add_action( 'init', array( 'SibLinks_Graph', 'init' ) );
 add_action( 'init', array( 'SibLinks_Fix', 'init' ) );
 add_action( 'init', array( 'SibLinks_Apply', 'init' ) );
+add_action( 'init', array( 'SibLinks_Queue', 'init' ) );
 add_action( 'init', array( 'SibLinks_Export', 'init' ) );
 add_action( 'admin_bar_menu', array( 'SibLinks_Admin', 'admin_bar' ), 90 );
